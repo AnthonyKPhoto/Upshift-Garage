@@ -181,7 +181,11 @@ issues a fresh session token — no re-login needed.
 **Current user:** GET `/api/auth/me` (reads the headers middleware already attached, plus the user's
 saved theme fields straight from the DB — see "Per-user theme" below).
 
-**Privileged checks hit the database.** Session JWTs (7-day lifetime) are stateless and can carry a stale
+**Sessions are rolling:** 30-day JWTs (`SESSION_LIFETIME_SECONDS`), re-issued by middleware on a page load once a token is a day old
+(`RENEW_AFTER_SECONDS`). The cookie is `SameSite=Lax` — `Strict` was dropped by browsers on arrival from another site (email links),
+which looked like random sign-outs. Lax is safe only because **no GET route changes data — keep it that way.**
+
+**Privileged checks hit the database.** Session JWTs are stateless and can carry a stale
 role, so admin-only routes use `requireAdmin()` and vehicle edits use `canEditVehicle()` — both in
 `src/lib/auth/` — which re-read the live `User` row. Don't gate anything privileged on the
 `x-user-role` header alone. Admin-only for shared/global actions: wipe, remove-sample-data, custom
@@ -312,6 +316,18 @@ corrects on any interaction or reload — not worth a shared theme context for t
 - `pruneBoughtProducts()` (price-tracker.ts) deletes a tracked product when every mod linked to its normalized URL is done (any still-active mod, e.g. on another car, keeps it; hand-added products with no linked mod are never touched). Runs at the start of `runPriceCheck`, in refresh-all and after sync, gated by the `autoRemoveBought` setting (default on). Removals are logged in `Setting` key `price_removed` → `GET/DELETE /api/products/removed` → banner on the tracker page.
 - `DELETE /api/products` `{confirm:true}` (admin) clears everything.
 
+### Which price is "the" price (fake-drop protection)
+
+- `extractJsonLd(…, pageUrl)` takes the offer for the linked variant (`?variant=` in the offer url / sku), else the FIRST offer (the page
+  default) — never the cheapest (that made prices jump between versions of a part). A range-only AggregateOffer is ignored.
+- Shopify: `tryShopify()` reads `<product url>.js` (same SSRF-guarded fetch) → `pickShopifyVariant()`: linked variant, else first in
+  stock, else first; `compare_at_price` is the list price (authoritative, including "no sale").
+- `ScrapedProduct.priceSource` ("shopify" | "jsonld" | "meta" | "css") is stored on `TrackedProduct.priceSource`. When it changes
+  (or was null — every product's first check after v1.21) `refreshProduct` re-baselines low/high/previous AND `evalPrice`/`saleSeen`/
+  `stockSeen`, so no alert compares across sources — whichever refresh (page-load or background) sees it first.
+- A drop of ≥40 % vs `evalPrice` is parked in `pendingPrice` and only alerted (and only counted as the all-time low) when the next
+  background check sees the same price (±1 %).
+
 ### Sale alerts & "which car" in emails
 
 - `scrapeProduct()` also returns `listPrice` (`extractListPrice()` in scraper.ts: JSON-LD ListPrice/Strikethrough priceSpecification → `product:original_price:amount` / `og:price:standard_amount` meta → a `del`/`s`/compare-at/was-price element found only among the ancestors of the element showing the CURRENT price, so struck prices on "related products" tiles are ignored). `sanitizeListPrice` demands 1.02×–4× the current price. Stored on `TrackedProduct.listPrice`, refreshed every check, cleared when the shop stops showing it.
@@ -380,6 +396,14 @@ from it: `build/icon.{ico,png}` + `build/icon-mac.png` (committed — the instal
 `src/lib/logo-data.ts` (inline PNG for the PDF), `capacitor-app/logo.svg`, and the Android launcher/splash images.
 In the web UI use `<Logo />` (`src/components/Logo.tsx`) — same artwork drawn inline so its blue follows the user's accent
 colour (`fixed` pins the brand blue). If you change the artwork, edit `public/logo.svg` **and** `Logo.tsx`, then re-run the script.
+
+## Dashboard layout
+
+`Prefs.dashboardOrder` (`DashboardSection[]`: stats/garage/activity/quick — `sanitizePrefs` drops unknown ids and re-appends missing
+ones so nothing can vanish) and `Prefs.vehicleOrder` (vehicle ids; unlisted vehicles follow in default order). Edited with
+**Customize** on `src/app/page.tsx` (`@dnd-kit/sortable`: sections are a vertical list with a handle; cars a rect grid, and cards
+aren't links while editing). Saved per account via `setPrefs()`. Outside edit mode, Activity + Quick Access render side by side
+when adjacent.
 
 ## Per-user display prefs
 

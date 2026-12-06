@@ -3,6 +3,26 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.0] — 2026-12-06
+
+### Fixed
+- **False "price dropped / target reached" alerts.** When a product page lists several versions of a part (single vs pair,
+  sizes), the scraper used the *cheapest* version's price, so the tracked price could jump between versions — e.g. $599 → $200.
+  It now uses the version the link points at (`?variant=`), otherwise the page's default, and ignores range-only AggregateOffers.
+  Shopify stores are read from their product JSON (`<product>.js`: exact variant price and compare-at price).
+  Safety nets: each price records where it came from (`priceSource`); when that changes (including the first check after this
+  update) the low/high/alert baseline is reset silently instead of being reported as a drop; and a drop of 40 %+ must be seen
+  on two background checks in a row (`pendingPrice`) before it's emailed or counted as the lowest price.
+- **Being signed out:** the session cookie was `SameSite=Strict`, which browsers drop when you arrive from another site (e.g. the
+  "Open your tracker" link in an alert email) — that looked like a sign-out. Now `Lax`, and sessions are rolling: 30 days,
+  renewed once a day while you use the app.
+
+### Added
+- **Rearrange the dashboard** — *Customize* on the dashboard: drag the sections (Totals, My Garage, Recent Activity, Quick Access)
+  and the car cards into any order. Saved to your account (`dashboardOrder`, `vehicleOrder` prefs), so it follows you to other
+  devices; *Reset layout* restores the default.
+- Price-alert emails: the product name is now a blue, underlined link, plus a "View product" button.
+
 ## [1.20.2] — 2026-11-22
 
 ### Fixed

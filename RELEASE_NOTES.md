@@ -1,4 +1,14 @@
-## Upshift Garage v1.20.2
+## Upshift Garage v1.21.0
+
+### ✨ New
+- **Arrange your dashboard** — click **Customize** on the dashboard, then drag the sections (Totals, My Garage, Recent Activity, Quick Access) and your cars into the order you like. It's saved to your account, so it's the same on every device. **Reset layout** puts it back.
+- **Clearer alert emails** — product names are now obvious links, with a **View product** button.
+
+### 🐛 Fixes
+- **No more fake price drops.** When a shop sells several versions of a part (a single vs a pair, different sizes), the tracker could switch between their prices and report a "drop" that never happened. It now follows the version you linked (or the one the shop shows by default), reads Shopify stores' own price data directly, and double-checks any very large drop on the next check before emailing you. Your tracked products quietly reset their low/high figures on their first check after updating.
+- **Stay signed in.** Opening the app from a link (like the one in an alert email) no longer sends you to the login page, and you now stay signed in for 30 days from your last visit.
+
+## v1.20.2
 
 ### 🐛 Fixes (frosted themes)
 - The **More** menu on a vehicle page (Journal, Links, Files, Dyno, Logs): highlights stay inside the menu's rounded corners, the menu is easier to read, and the hover highlight is visible in Light Frosted too.

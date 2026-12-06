@@ -14,6 +14,9 @@ interface ScrapedProduct {
   sku: string | null;
   /** The "was" / list / compare-at price the shop shows next to the current one (a sale marker), when one is found. */
   listPrice?: number | null;
+  /** Where the price came from ("shopify" | "jsonld" | "meta" | "css"). A change between checks means the number
+   *  may be measuring something else (another variant, a different element), so it must not be read as a drop. */
+  priceSource?: string | null;
   /** True when the page couldn't be fetched at all (network error, bot block, 4xx/5xx). */
   failed?: boolean;
   error?: string;
@@ -191,7 +194,7 @@ function sanitizeImageUrl(url: string | null | undefined): string | null {
 // than guessing at CSS classes ("[class*=price]" happily matches strikethrough
 // list prices, shipping thresholds, etc.), so it's preferred when present.
 
-interface LdProduct {
+export interface LdProduct {
   name?: string; price?: number; listPrice?: number; availability?: string;
   image?: string; brand?: string; sku?: string; description?: string;
 }
@@ -230,7 +233,7 @@ function prettyAvailability(a: unknown): string | undefined {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function extractJsonLd($: any): LdProduct | null {
+export function extractJsonLd($: any, pageUrl?: string): LdProduct | null {
   const nodes: Record<string, unknown>[] = [];
   const walk = (v: unknown) => {
     if (Array.isArray(v)) return v.forEach(walk);
@@ -247,14 +250,25 @@ export function extractJsonLd($: any): LdProduct | null {
   const product = nodes.find((n) => asArray(n["@type"] as string | string[]).some((t) => /^(Product|ProductGroup|IndividualProduct)$/i.test(String(t))));
   if (!product) return null;
 
-  // Prefer the lowest valid offer price across variants
+  // Which offer is "the" price. NOT the cheapest: a page that sells several versions of a part (single vs pair,
+  // sizes, finishes) lists one offer per version, and picking the minimum made the tracked price jump between
+  // versions — which looked exactly like a big price drop. Use the version the link points at (?variant=…,
+  // Shopify style), otherwise the page's default — the first offer, which is what the page shows on load.
   const recs = (v: unknown): Record<string, unknown>[] => asArray<Record<string, unknown>>(v as Record<string, unknown> | Record<string, unknown>[] | undefined);
   const offers: Record<string, unknown>[] = recs(product.offers).concat(
     recs(product.hasVariant).flatMap((v) => recs(v.offers))
   );
   const priced = offers.map((o) => ({ o, p: ldPrice(o) })).filter((x) => x.p != null) as { o: Record<string, unknown>; p: number }[];
-  priced.sort((a, b) => a.p - b.p);
-  const best = priced[0];
+  let wanted: string | null = null;
+  try { wanted = pageUrl ? new URL(pageUrl).searchParams.get("variant") : null; } catch { /* ignore */ }
+  const byVariant = wanted ? priced.find((x) => {
+    const u = firstString(x.o.url) ?? "";
+    return u.includes(`variant=${wanted}`) || String(x.o.sku ?? "") === wanted;
+  }) : undefined;
+  // An AggregateOffer that only gives a range (lowPrice ≠ highPrice) doesn't say which price you'd pay.
+  const ambiguous = (x: { o: Record<string, unknown> }) =>
+    x.o.price == null && x.o.lowPrice != null && x.o.highPrice != null && Number(x.o.lowPrice) !== Number(x.o.highPrice);
+  const best = byVariant ?? priced.find((x) => !ambiguous(x));
   const brand = product.brand as unknown;
 
   // A shop can publish the crossed-out price as a second priceSpecification of type ListPrice / StrikethroughPrice / SRP
@@ -396,6 +410,47 @@ async function fetchHtmlSafely(startUrl: string): Promise<string> {
   throw new Error("Too many redirects");
 }
 
+// ── Shopify ─────────────────────────────────────────────────────────────────
+// Shopify stores (a large share of tuning shops) serve every product as JSON at <product url>.js, with each
+// variant's exact price and compare-at (crossed-out) price in cents. That's far more reliable than reading the
+// HTML: no guessing which number on the page is the price, and a real compare-at price for sale detection.
+export interface ShopifyPick { price: number; listPrice: number | null; available: boolean; variantTitle: string | null }
+
+export function pickShopifyVariant(json: unknown, pageUrl: string): ShopifyPick | null {
+  const j = json as { variants?: { id?: number | string; price?: number; compare_at_price?: number | null; available?: boolean; title?: string }[] };
+  const vs = Array.isArray(j?.variants) ? j.variants.filter((v) => typeof v?.price === "number") : [];
+  if (vs.length === 0) return null;
+  let wanted: string | null = null;
+  try { wanted = new URL(pageUrl).searchParams.get("variant"); } catch { /* ignore */ }
+  // The linked variant, else what the product page selects on load: the first one in stock, else the first.
+  const v = (wanted && vs.find((x) => String(x.id) === wanted)) || vs.find((x) => x.available) || vs[0];
+  const price = v.price! / 100;
+  const compare = typeof v.compare_at_price === "number" ? v.compare_at_price / 100 : null;
+  return {
+    price,
+    listPrice: compare != null && compare > price ? compare : null,
+    available: v.available !== false,
+    variantTitle: v.title && v.title !== "Default Title" ? v.title : null,
+  };
+}
+
+async function tryShopify(html: string, url: string): Promise<ShopifyPick | null> {
+  if (!/cdn\.shopify\.com|Shopify\.shop|shopify-section/i.test(html)) return null;
+  let jsonUrl: string;
+  try {
+    const u = new URL(url);
+    const m = u.pathname.match(/^(.*\/products\/[^/?#]+?)\/?$/);
+    if (!m) return null;
+    jsonUrl = `${u.origin}${m[1].replace(/\.(js|json)$/, "")}.js`;
+  } catch { return null; }
+  try {
+    const body = await fetchHtmlSafely(jsonUrl); // same SSRF guard + size cap as the page itself
+    return pickShopifyVariant(JSON.parse(body), url);
+  } catch {
+    return null; // not really Shopify, or the endpoint is blocked — fall back to the page
+  }
+}
+
 export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
   // SSRF guard — throws on disallowed targets (each redirect hop is re-checked
   // inside fetchHtmlSafely too)
@@ -409,7 +464,8 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
 
     const { load } = await import("cheerio");
     const $ = load(html);
-    const ld = extractJsonLd($);
+    const ld = extractJsonLd($, url);
+    const shop = await tryShopify(html, url);
 
     // Title
     const title =
@@ -421,7 +477,8 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
       "Unknown Product";
 
     // Price
-    let price: number | null = ld?.price ?? null;
+    let price: number | null = shop?.price ?? ld?.price ?? null;
+    let priceSource: string | null = shop ? "shopify" : ld?.price != null ? "jsonld" : null;
     const priceSelectors = [
       '[itemprop="price"]',
       ".price",
@@ -435,11 +492,12 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
       const val = el.attr("content") || el.attr("data-price") || el.text();
       if (val) {
         price = parsePrice(val);
-        if (price) break;
+        if (price) { priceSource = sel.startsWith("meta") ? "meta" : "css"; break; }
       }
     }
 
-    const listPrice = extractListPrice($, price, ld?.listPrice);
+    // Shopify's own compare-at price is authoritative (including "no sale"); otherwise read it off the page.
+    const listPrice = shop ? shop.listPrice : extractListPrice($, price, ld?.listPrice);
 
     // Image — sanitized to prevent javascript:/data: storage
     const rawImageUrl =
@@ -467,6 +525,7 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
 
     // Availability
     const availability =
+      (shop ? (shop.available ? "In Stock" : "Sold Out") : null) ||
       ld?.availability ||
       $('[itemprop="availability"]').attr("content") ||
       $('[class*="stock"], [class*="availability"]').first().text().trim() ||
@@ -483,6 +542,7 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
       title: title.slice(0, 255),
       price,
       listPrice,
+      priceSource: price != null ? priceSource : null,
       imageUrl: sanitizeImageUrl(rawImageUrl ? new URL(rawImageUrl, url).toString() : null),
       brand: brand ? brand.slice(0, 100) : null,
       description: description ? description.slice(0, 500) : null,

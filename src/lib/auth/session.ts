@@ -5,7 +5,10 @@ import { SignJWT, jwtVerify } from "jose";
 // any Node-only API in the Edge runtime.
 
 export const SESSION_COOKIE_NAME = "bv_session";
-const SESSION_LIFETIME = "7d";
+// Rolling: middleware re-issues the cookie once a day while you use the app (see RENEW_AFTER_SECONDS), so you're
+// only signed out after this long WITHOUT using it. Revocation doesn't depend on expiry — see sessionVersion.
+export const SESSION_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
+export const RENEW_AFTER_SECONDS = 24 * 60 * 60;
 
 export interface SessionClaims {
   userId: string;
@@ -18,6 +21,8 @@ export interface SessionClaims {
   // The user's sessionVersion when this token was issued. Bumping User.sessionVersion (password change/reset,
   // role change, "sign out everywhere") makes every older token fail getVerifiedUser() — see current-user.ts.
   sv: number;
+  /** Issued-at (seconds), set by verifySessionToken — used to decide when to renew. */
+  iat?: number;
 }
 
 function getSecretKey(): Uint8Array {
@@ -27,10 +32,11 @@ function getSecretKey(): Uint8Array {
 }
 
 export async function createSessionToken(claims: SessionClaims): Promise<string> {
-  return new SignJWT({ ...claims })
+  const { iat: _ignored, ...rest } = claims; // eslint-disable-line @typescript-eslint/no-unused-vars
+  return new SignJWT({ ...rest })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(SESSION_LIFETIME)
+    .setExpirationTime(Math.floor(Date.now() / 1000) + SESSION_LIFETIME_SECONDS)
     .sign(getSecretKey());
 }
 
@@ -51,6 +57,7 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
       mustChangePassword: payload.mustChangePassword === true,
       // Tokens issued before sessionVersion existed have no `sv`; they match the column's default of 0.
       sv: typeof payload.sv === "number" && Number.isInteger(payload.sv) ? payload.sv : 0,
+      iat: typeof payload.iat === "number" ? payload.iat : undefined,
     };
   } catch {
     return null;

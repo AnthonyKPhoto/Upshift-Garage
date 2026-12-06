@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { createSessionToken, SESSION_COOKIE_NAME, SESSION_LIFETIME_SECONDS } from "@/lib/auth/session";
 
 // One place for the session cookie, so every route that signs someone in sets it the same way.
 //
@@ -10,9 +10,12 @@ export function sessionCookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.COOKIE_SECURE !== "false",
-    sameSite: "strict" as const,
+    // Lax, not Strict: Strict drops the cookie on ANY arrival from another site — clicking "Open your tracker" in a
+    // price-alert email, or a link in a chat — which looked like being signed out. Lax still withholds it from
+    // cross-site POSTs, iframes and background requests (no GET route changes data, so link clicks are safe).
+    sameSite: "lax" as const,
     path: "/",
-    maxAge: 60 * 60 * 24 * 7,
+    maxAge: SESSION_LIFETIME_SECONDS,
   };
 }
 

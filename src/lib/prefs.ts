@@ -9,6 +9,9 @@ export type DateFormat = "us" | "eu" | "iso";
 export type Material = "classic" | "light-frosted" | "dark-frosted" | "clear-crystal";
 export type BgMode = "mesh" | "image";
 export type Currency = "USD" | "EUR" | "GBP" | "CAD" | "AUD" | "JPY";
+/** The blocks on the dashboard, in the order the user arranged them. */
+export type DashboardSection = "stats" | "garage" | "activity" | "quick";
+export const DASHBOARD_SECTIONS: DashboardSection[] = ["stats", "garage", "activity", "quick"];
 
 export interface Prefs {
   uiScale: UiScale;
@@ -32,6 +35,11 @@ export interface Prefs {
   bgMode: BgMode;           // the theme's gradient mesh, or the user's own picture
   bgDim: number;            // % — tint laid over the picture (dark veil on dark themes, white veil on light)
   bgBlur: number;           // px — blur applied to the picture itself
+
+  // ── Dashboard layout (Customize on the dashboard) ──
+  dashboardOrder: DashboardSection[];
+  /** Vehicle ids in the user's order; vehicles not listed keep their default order after these. */
+  vehicleOrder: string[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -44,6 +52,7 @@ export const DEFAULT_PREFS: Prefs = {
   material: "classic",
   glassOpacity: 100, glassBlur: 100, glassSaturation: 100, glassEdge: 100, glassShadow: 100, glassRadius: 24,
   bgMode: "mesh", bgDim: 30, bgBlur: 0,
+  dashboardOrder: DASHBOARD_SECTIONS, vehicleOrder: [],
 };
 
 /** Allowed range for each numeric glass/background preference (also enforced server-side via sanitizePrefs). */
@@ -105,6 +114,14 @@ export function sanitizePrefs(input: unknown): Partial<Prefs> {
   if (DATE_FORMATS.some((x) => x.id === o.dateFormat)) out.dateFormat = o.dateFormat as DateFormat;
   if (MATERIALS.some((x) => x.id === o.material)) out.material = o.material as Material;
   if (o.bgMode === "mesh" || o.bgMode === "image") out.bgMode = o.bgMode;
+  if (Array.isArray(o.dashboardOrder)) {
+    // Known ids only, each once; any missing section is put back at the end so nothing can disappear.
+    const seen = Array.from(new Set(o.dashboardOrder.filter((x): x is DashboardSection => DASHBOARD_SECTIONS.includes(x as DashboardSection))));
+    out.dashboardOrder = [...seen, ...DASHBOARD_SECTIONS.filter((x) => !seen.includes(x))];
+  }
+  if (Array.isArray(o.vehicleOrder)) {
+    out.vehicleOrder = Array.from(new Set(o.vehicleOrder.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x)))).slice(0, 500);
+  }
   for (const k of GLASS_KEYS) {
     const v = o[k];
     if (typeof v === "number" && Number.isFinite(v)) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { verifySessionToken, createSessionToken, SESSION_COOKIE_NAME, RENEW_AFTER_SECONDS } from "@/lib/auth/session";
+import { sessionCookieOptions } from "@/lib/auth/cookie";
 
 // Any path with a file extension (favicon.ico, logo.svg, icon-192.png, …) —
 // always public, regardless of auth state.
@@ -125,7 +126,17 @@ if ((!pathname.startsWith("/api/") && PUBLIC_FILE.test(pathname)) || PUBLIC_PATH
   headers.set("x-user-username", claims.username);
   headers.set("x-user-role", claims.role);
   headers.set("x-user-sv", String(claims.sv));
-  return NextResponse.next({ request: { headers } });
+  const res = NextResponse.next({ request: { headers } });
+
+  // Rolling session: once the token is a day old, hand out a fresh one (same identity, new 30-day expiry), so
+  // anyone who uses the app at least once a month stays signed in. Page loads only — API calls just ride along.
+  if (!pathname.startsWith("/api/") && claims.iat && Date.now() / 1000 - claims.iat > RENEW_AFTER_SECONDS) {
+    try {
+      const fresh = await createSessionToken(claims);
+      res.cookies.set(SESSION_COOKIE_NAME, fresh, sessionCookieOptions());
+    } catch { /* keep the current cookie */ }
+  }
+  return res;
 }
 
 export const config = {

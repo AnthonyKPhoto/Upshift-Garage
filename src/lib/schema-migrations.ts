@@ -210,6 +210,8 @@ export async function applySelfMigrations(client: PrismaClient): Promise<void> {
   await addColumn(client, trackedProductCols, "evalPrice",         "REAL",     "TrackedProduct");
   await addColumn(client, trackedProductCols, "stockSeen",         "TEXT",     "TrackedProduct");
   await addColumn(client, trackedProductCols, "listPrice",         "REAL",     "TrackedProduct");
+  await addColumn(client, trackedProductCols, "priceSource",       "TEXT",     "TrackedProduct");
+  await addColumn(client, trackedProductCols, "pendingPrice",      "REAL",     "TrackedProduct");
   await addColumn(client, trackedProductCols, "notifySale",        "BOOLEAN NOT NULL DEFAULT 0", "TrackedProduct");
   await addColumn(client, trackedProductCols, "saleSeen",          "BOOLEAN NOT NULL DEFAULT 0", "TrackedProduct");
 

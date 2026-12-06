@@ -145,11 +145,33 @@ export async function refreshProduct(id: string) {
     data.lastError = "Couldn't read a price from this page";
   } else {
     data.listPrice = scraped.listPrice ?? null; // cleared again when the sale ends
+    data.priceSource = scraped.priceSource ?? null;
     const changed = p.currentPrice == null || Math.abs(p.currentPrice - price) > 0.004;
     data.currentPrice = price;
-    if (changed && p.currentPrice != null) data.previousPrice = p.currentPrice;
-    if (p.lowestPrice == null || price < p.lowestPrice) data.lowestPrice = price;
-    if (p.highestPrice == null || price > p.highestPrice) data.highestPrice = price;
+    // The number now comes from somewhere else on the page (or, for products tracked before this was recorded,
+    // from the old "cheapest variant" logic). Old and new prices may be measuring different things, so start the
+    // low/high/previous figures over instead of reporting the difference as a drop or rise.
+    const rebaseline = !!scraped.priceSource && p.priceSource !== scraped.priceSource;
+    if (rebaseline) {
+      data.previousPrice = null;
+      data.lowestPrice = price;
+      data.highestPrice = price;
+      // …and the alert baseline too — whichever refresh notices the change first (a page-load refresh or the
+      // background check), the background check must not then compare the new number with the old one.
+      data.evalPrice = price;
+      data.pendingPrice = null;
+      data.saleSeen = isOnSale({ currentPrice: price, listPrice: scraped.listPrice ?? null });
+      const st = stockState(scraped.availability);
+      if (st) data.stockSeen = st;
+    } else {
+      if (changed && p.currentPrice != null) data.previousPrice = p.currentPrice;
+      // A 40 %+ drop isn't a new all-time low until a background check has confirmed it (see runPriceCheck) —
+      // otherwise a one-off misread would show as "Lowest yet" forever.
+      const unconfirmedBigDrop = p.currentPrice != null && price < p.currentPrice * 0.6 &&
+        !(p.pendingPrice != null && Math.abs(p.pendingPrice - price) <= Math.max(0.5, price * 0.01));
+      if (!unconfirmedBigDrop && (p.lowestPrice == null || price < p.lowestPrice)) data.lowestPrice = price;
+      if (p.highestPrice == null || price > p.highestPrice) data.highestPrice = price;
+    }
 
     const last = await prisma.priceHistory.findFirst({ where: { productId: id }, orderBy: { createdAt: "desc" } });
     if (changed || !last || now.getTime() - last.createdAt.getTime() > DAY_MS) {
@@ -285,9 +307,10 @@ export function buildAlertEmail(items: AlertItem[], appUrl?: string) {
         ? `<div style="color:#888;font-size:12px">Your alert: ${money(i.threshold)}</div>` : "";
       return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee">
         <div style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#16a34a">${tag(i)}</div>
-        <a href="${safeHref(i.url)}" style="font-weight:600;color:#111;text-decoration:none">${esc(i.title)}</a>
+        <a href="${safeHref(i.url)}" style="font-weight:600;color:#2563eb;text-decoration:underline">${esc(i.title)} &rarr;</a>
         ${i.vendor ? `<div style="color:#888;font-size:12px">${esc(i.vendor)}</div>` : ""}
         <div style="margin-top:4px;font-size:18px">${was}<strong style="color:#16a34a">${money(i.price)}</strong></div>${save}${tgt}${forMods}
+        <div style="margin-top:10px"><a href="${safeHref(i.url)}" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#2563eb;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none">View product${i.vendor ? ` at ${esc(i.vendor)}` : ""}</a></div>
       </td></tr>`;
     })
     .join("");
@@ -413,7 +436,7 @@ export async function runPriceCheck(opts: { force?: boolean; notify?: boolean } 
     const settings = await getPriceAlertSettings();
     const removed = settings.autoRemoveBought ? await pruneBoughtProducts().catch(() => 0) : 0;
     const cutoff = Date.now() - settings.intervalHours * 60 * 60 * 1000;
-    const all = await prisma.trackedProduct.findMany({ select: { id: true, lastChecked: true, currentPrice: true, availability: true, evalPrice: true, stockSeen: true, saleSeen: true } });
+    const all = await prisma.trackedProduct.findMany({ select: { id: true, lastChecked: true, currentPrice: true, availability: true, evalPrice: true, stockSeen: true, saleSeen: true, priceSource: true, pendingPrice: true } });
     const due = all.filter((p) => opts.force || !p.lastChecked || p.lastChecked.getTime() <= cutoff);
 
     const alerts: AlertItem[] = [];
@@ -428,6 +451,30 @@ export async function runPriceCheck(opts: { force?: boolean; notify?: boolean } 
         failed++;
         return;
       }
+      const newPrice = after.currentPrice;
+      const baseline = (data: Record<string, unknown>) =>
+        prisma.trackedProduct.update({ where: { id: p.id }, data }).catch(() => {});
+
+      // Price source changed (see refreshProduct): the old and new numbers aren't comparable — take the new one as
+      // the baseline silently. This also covers every product's first check after this fix shipped.
+      if (after.priceSource && after.priceSource !== p.priceSource) {
+        await baseline({ evalPrice: newPrice, pendingPrice: null, saleSeen: isOnSale(after), stockSeen: stockState(after.availability) ?? undefined });
+        return;
+      }
+
+      // A big drop (40 %+) is held until the next background check sees the same price again. Real sales last;
+      // a glitch (a different variant or element read once, a page mid-update) doesn't — and those were what
+      // produced "fake sale" emails.
+      const prevEval = p.evalPrice ?? p.currentPrice;
+      if (newPrice != null && prevEval != null && newPrice < prevEval * 0.6) {
+        const confirmed = p.pendingPrice != null && Math.abs(p.pendingPrice - newPrice) <= Math.max(0.5, newPrice * 0.01);
+        if (!confirmed) {
+          await baseline({ pendingPrice: newPrice }); // keep evalPrice, so the next check compares from the same point
+          return;
+        }
+      }
+      if (p.pendingPrice != null) await baseline({ pendingPrice: null });
+
       // First time we see a product there's nothing to compare with: baseline from what it was before this check
       const before = {
         price: p.evalPrice ?? p.currentPrice,
@@ -516,6 +563,7 @@ export async function trackUrl(url: string): Promise<{ product: Tracked; created
       evalPrice: scraped.price,
       stockSeen: stockState(scraped.availability),
       listPrice: scraped.listPrice ?? null,
+      priceSource: scraped.priceSource ?? null,
       // Sale emails are on by default for new products (still needs the global email switch); a sale that's
       // already running when you start tracking isn't "news", so it doesn't count as a new sale
       notifySale: true,
