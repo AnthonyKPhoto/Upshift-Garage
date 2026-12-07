@@ -2,6 +2,7 @@ import dns from "dns/promises";
 import net from "net";
 import type { LookupOptions, LookupAddress } from "dns";
 import { fetch as undiciFetch, Agent } from "undici";
+import { parsePrice, isSanePrice } from "@/lib/price-sanity";
 
 interface ScrapedProduct {
   title: string;
@@ -53,12 +54,6 @@ function vendorFromDomain(domain: string): string {
   return map[domain] ?? domain;
 }
 
-function parsePrice(text: string): number | null {
-  const match = text.match(/\$?([\d,]+\.?\d{0,2})/);
-  if (!match) return null;
-  const val = parseFloat(match[1].replace(/,/g, ""));
-  return isNaN(val) ? null : val;
-}
 
 // ── SSRF guard ────────────────────────────────────────────────────────────────
 
@@ -218,7 +213,7 @@ function ldPrice(offer: Record<string, unknown>): number | undefined {
   const raw = offer.price ?? offer.lowPrice ?? spec?.price;
   if (raw == null) return undefined;
   const n = typeof raw === "number" ? raw : parseFloat(String(raw).replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  return isSanePrice(n) ? n : undefined;
 }
 
 function prettyAvailability(a: unknown): string | undefined {
@@ -418,7 +413,7 @@ export interface ShopifyPick { price: number; listPrice: number | null; availabl
 
 export function pickShopifyVariant(json: unknown, pageUrl: string): ShopifyPick | null {
   const j = json as { variants?: { id?: number | string; price?: number; compare_at_price?: number | null; available?: boolean; title?: string }[] };
-  const vs = Array.isArray(j?.variants) ? j.variants.filter((v) => typeof v?.price === "number") : [];
+  const vs = Array.isArray(j?.variants) ? j.variants.filter((v) => typeof v?.price === "number" && isSanePrice(v.price / 100)) : [];
   if (vs.length === 0) return null;
   let wanted: string | null = null;
   try { wanted = new URL(pageUrl).searchParams.get("variant"); } catch { /* ignore */ }
@@ -490,11 +485,12 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
     for (const sel of price != null ? [] : priceSelectors) {
       const el = $(sel).first();
       const val = el.attr("content") || el.attr("data-price") || el.text();
-      if (val) {
-        price = parsePrice(val);
-        if (price) { priceSource = sel.startsWith("meta") ? "meta" : "css"; break; }
-      }
+      const n = val ? parsePrice(val) : null;
+      if (n != null) { price = n; priceSource = sel.startsWith("meta") ? "meta" : "css"; break; }
     }
+
+    // Last line of defence: never report an impossible price (0, a misread id…) — "no price" is honest.
+    if (!isSanePrice(price)) { price = null; priceSource = null; }
 
     // Shopify's own compare-at price is authoritative (including "no sale"); otherwise read it off the page.
     const listPrice = shop ? shop.listPrice : extractListPrice($, price, ld?.listPrice);

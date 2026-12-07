@@ -1,6 +1,6 @@
 {
   "name": "buildverse",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "description": "Upshift Garage — Intelligent Vehicle Modification Manager",
   "private": true,
   "main": "electron/main.js",

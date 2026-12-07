@@ -260,4 +260,16 @@ export async function applySelfMigrations(client: PrismaClient): Promise<void> {
       })
       .catch(() => {});
   }
+
+  // ── Price data repair (every boot; cheap and idempotent) ──────────────────
+  // Before v1.21.1 the scraper could store impossible prices — $0 from a "$0.00" placeholder, or a barcode /
+  // product id read as the price (≈ $8.7 trillion) — and a "% below current price" target computed from one of
+  // those. Clear any such value so nothing is compared against it; the next price check fills prices back in.
+  // Bounds match src/lib/price-sanity.ts (0.01 … 1,000,000).
+  const BAD = `(%s IS NOT NULL AND (%s < 0.01 OR %s > 1000000))`;
+  for (const col of ["currentPrice", "lowestPrice", "highestPrice", "previousPrice", "evalPrice", "listPrice", "pendingPrice", "lastNotifiedPrice", "alertThreshold"]) {
+    const cond = BAD.split("%s").join(`"${col}"`);
+    await client.$executeRawUnsafe(`UPDATE "TrackedProduct" SET "${col}" = NULL WHERE ${cond}`).catch(() => {});
+  }
+  await client.$executeRawUnsafe(`DELETE FROM "PriceHistory" WHERE "price" < 0.01 OR "price" > 1000000`).catch(() => {});
 }

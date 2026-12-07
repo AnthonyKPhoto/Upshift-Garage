@@ -1,4 +1,9 @@
-## Upshift Garage v1.21.0
+## Upshift Garage v1.21.1
+
+### 🐛 Fixes
+- **No more alerts for a $0.00 price or nonsense targets.** Some shop pages made the tracker read a $0 placeholder or a long product/barcode number as the price, which then produced "target reached" emails with silly numbers. Prices are now only accepted between $0.01 and $1,000,000, and only from text that actually looks like a price. Any impossible prices or targets already saved are cleared automatically when the update starts — **re-set the target on any product whose alert disappears.**
+
+## v1.21.0
 
 ### ✨ New
 - **Arrange your dashboard** — click **Customize** on the dashboard, then drag the sections (Totals, My Garage, Recent Activity, Quick Access) and your cars into the order you like. It's saved to your account, so it's the same on every device. **Reset layout** puts it back.

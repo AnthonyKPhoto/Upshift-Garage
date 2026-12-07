@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { MAX_PRICE } from "@/lib/price-sanity";
 
 const updateSchema = z.object({
-  alertThreshold: z.number().min(0).max(10_000_000).nullable().optional(),
+  alertThreshold: z.number().min(0.01).max(MAX_PRICE).nullable().optional(),
   notifyEmail: z.boolean().optional(),
   notifyRestock: z.boolean().optional(),
   notifySale: z.boolean().optional(),

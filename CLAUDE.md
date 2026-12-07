@@ -325,6 +325,9 @@ corrects on any interaction or reload — not worth a shared theme context for t
 - `ScrapedProduct.priceSource` ("shopify" | "jsonld" | "meta" | "css") is stored on `TrackedProduct.priceSource`. When it changes
   (or was null — every product's first check after v1.21) `refreshProduct` re-baselines low/high/previous AND `evalPrice`/`saleSeen`/
   `stockSeen`, so no alert compares across sources — whichever refresh (page-load or background) sees it first.
+- **Price sanity** (`src/lib/price-sanity.ts`): every price/target must be $0.01–$1,000,000 (`isSanePrice`), enforced in the scraper,
+  `refreshProduct`, `evaluateAlert`, bulk-alert and the per-product PUT. `parsePrice()` prefers a currency-sign amount and accepts a bare
+  number only when the whole text is a price (ids/barcodes never parse). `applySelfMigrations` clears stored out-of-range values on boot.
 - A drop of ≥40 % vs `evalPrice` is parked in `pendingPrice` and only alerted (and only counted as the all-time low) when the next
   background check sees the same price (±1 %).
 

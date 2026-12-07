@@ -3,6 +3,16 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.1] — 2026-12-07
+
+### Fixed
+- **"Target reached" emails for a $0.00 price, and absurd targets (e.g. $8,698,735,706,379).** The page-text price reader took the
+  first number in the text (so a barcode / product id could become the price, and a "% below current" target was then computed from
+  it), and a `$0.00` placeholder could be kept as the price. Now `src/lib/price-sanity.ts`: prices must be $0.01–$1,000,000, the reader
+  prefers an amount next to a currency sign and accepts a bare number only when the whole text is a price; the scraper, refresh,
+  bulk alerts and per-product targets all enforce the range; `evaluateAlert` never fires on an impossible price or target.
+- On startup, impossible prices/targets already stored (and their price-history points) are cleared; the next check re-reads prices.
+
 ## [1.21.0] — 2026-12-06
 
 ### Fixed

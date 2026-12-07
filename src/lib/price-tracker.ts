@@ -3,6 +3,7 @@ import { scrapeProduct } from "@/lib/scraper";
 import { sendMail, isSmtpConfigured } from "@/lib/mailer";
 import { stockState } from "@/lib/stock";
 import { normalizeProductUrl, DONE_STATUSES } from "@/lib/product-links";
+import { isSanePrice } from "@/lib/price-sanity";
 
 // Everything the Product Tracker does server-side: reading/saving the alert
 // settings, refreshing a product's price, deciding whether an email is due, and
@@ -140,7 +141,7 @@ export async function refreshProduct(id: string) {
     sku: scraped.sku || undefined,
   };
 
-  const price = scraped.price;
+  const price = isSanePrice(scraped.price) ? scraped.price : null;
   if (price == null) {
     data.lastError = "Couldn't read a price from this page";
   } else {
@@ -225,7 +226,9 @@ export function evaluateAlert(
   settings: PriceAlertSettings
 ): { item: AlertItem | null; rearm: boolean } {
   const price = after.currentPrice;
-  if (price == null) return { item: null, rearm: false };
+  // No email ever goes out about an impossible price or an impossible target.
+  if (!isSanePrice(price)) return { item: null, rearm: false };
+  if (after.alertThreshold != null && !isSanePrice(after.alertThreshold)) return { item: null, rearm: false };
 
   const tripped = after.alertThreshold != null && price <= after.alertThreshold;
   const rearm = !tripped && after.lastNotifiedPrice != null;
