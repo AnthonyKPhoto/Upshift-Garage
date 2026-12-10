@@ -19,9 +19,13 @@ export function formatCurrency(amount: number | null | undefined): string {
 }
 
 /** Always shows cents — for individual product prices like $12.99, where rounding to $13 would be wrong. */
-export function formatPrice(amount: number | null | undefined): string {
+export function formatPrice(amount: number | null | undefined, priceCurrency?: string | null): string {
   if (amount == null) return "—";
-  const { currency } = getPrefs();
+  // A tracked product keeps the shop's own currency (a German shop prices in EUR); otherwise the user's.
+  let currency: string = getPrefs().currency;
+  if (priceCurrency && /^[A-Z]{3}$/.test(priceCurrency)) {
+    try { new Intl.NumberFormat("en-US", { style: "currency", currency: priceCurrency }); currency = priceCurrency; } catch { /* unknown code */ }
+  }
   const digits = currency === "JPY" ? 0 : 2;
   return new Intl.NumberFormat("en-US", {
     style: "currency",

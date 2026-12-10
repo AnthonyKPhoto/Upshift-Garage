@@ -328,6 +328,13 @@ corrects on any interaction or reload — not worth a shared theme context for t
 - **Price sanity** (`src/lib/price-sanity.ts`): every price/target must be $0.01–$1,000,000 (`isSanePrice`), enforced in the scraper,
   `refreshProduct`, `evaluateAlert`, bulk-alert and the per-product PUT. `parsePrice()` prefers a currency-sign amount and accepts a bare
   number only when the whole text is a price (ids/barcodes never parse). `applySelfMigrations` clears stored out-of-range values on boot.
+- **No structured data → `findPagePrice()`** (`src/lib/page-price.ts`, priceSource `"page"`): only elements whose own text is exactly one
+  money amount (`exactMoney`; sign before/after, US + EU formats, never glued to `%`); skips also-purchased/related/recommend/sidebar/
+  header/footer/nav/cart areas; struck / was / old / compare amounts are the list price; scores price-box ancestry + nearness to the `h1`
+  + repeats; two amounts next to a matching "NN %" badge = was → now. `parsePrice()` (first money token, or a bare whole-text number)
+  lives there too. Test new shops by saving the page and running `findPagePrice(load(html))`.
+- `TrackedProduct.currency` (ISO): from JSON-LD `priceCurrency`, price meta tags, `Shopify.currency.active`, or the amount's sign. Show
+  product prices with `formatPrice(n, p.currency)`; never compare a mod's budget (user currency) with a price in another currency.
 - A drop of ≥40 % vs `evalPrice` is parked in `pendingPrice` and only alerted (and only counted as the all-time low) when the next
   background check sees the same price (±1 %).
 

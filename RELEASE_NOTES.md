@@ -1,4 +1,11 @@
-## Upshift Garage v1.21.1
+## Upshift Garage v1.21.2
+
+### 🐛 Fixes
+- **Correct prices on smaller shops.** On shops that don't publish structured price data, the tracker could read a price from a "customers also purchased" box (usrallyteam.com showed $35 instead of $269) or mistake a discount badge for the price (dmc-tuning.de showed €29 instead of €499). It now reads the product's own price box, ignores recommendation boxes and discount badges, and recognises the crossed-out "was" price.
+- **Shop currencies.** Products from shops that price in euros (or pounds, etc.) are now shown and emailed in that currency.
+- These products correct themselves on their next check without sending alerts. **Check the targets on products that showed wrong prices** — a target set as "10 % below" a wrong price will be off.
+
+## v1.21.1
 
 ### 🐛 Fixes
 - **No more alerts for a $0.00 price or nonsense targets.** Some shop pages made the tracker read a $0 placeholder or a long product/barcode number as the price, which then produced "target reached" emails with silly numbers. Prices are now only accepted between $0.01 and $1,000,000, and only from text that actually looks like a price. Any impossible prices or targets already saved are cleared automatically when the update starts — **re-set the target on any product whose alert disappears.**

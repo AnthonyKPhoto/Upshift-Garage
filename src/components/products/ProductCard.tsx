@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn, formatPrice } from "@/lib/utils";
+import { getPrefs } from "@/lib/prefs";
 import { AlertSettingsLite, GroupInfo, LinkedMod, TrackedProduct, isAlertHit, isDropped, isOnSale, isOutOfStock, timeAgo } from "./types";
 
 interface Props {
@@ -64,6 +65,7 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
 
   const stripe = hit ? "bg-green-400" : dropped ? "bg-green-400/60" : p.lastError ? "bg-amber-400/70" : "bg-theme/40";
   const emailOn = !!p.notifyEmail;
+  const sameCurrency = !p.currency || p.currency === getPrefs().currency;
 
   return (
     <Card className={cn(
@@ -95,7 +97,7 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
               {hit && <Badge className="text-[11px] bg-green-500/15 text-green-400 border-green-500/30 gap-1"><Bell className="w-3 h-3" />Target hit</Badge>}
               {isOnSale(p) && (
-                <Badge className="text-[11px] bg-rose-500/15 text-rose-400 border-rose-500/30 gap-1" title={`The shop shows ${formatPrice(p.listPrice)} crossed out`}>
+                <Badge className="text-[11px] bg-rose-500/15 text-rose-400 border-rose-500/30 gap-1" title={`The shop shows ${formatPrice(p.listPrice, p.currency)} crossed out`}>
                   <Tag className="w-3 h-3" />On sale · {Math.round(((p.listPrice! - p.currentPrice!) / p.listPrice!) * 100)}% off
                 </Badge>
               )}
@@ -122,17 +124,17 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
           </div>
 
           <div className="text-right shrink-0 order-last">
-            {isOnSale(p) && <p className="text-xs text-muted-foreground line-through tabular-nums mb-0.5">{formatPrice(p.listPrice)}</p>}
-            <p className={cn("text-xl font-bold tabular-nums leading-none", isOnSale(p) && "text-green-400")}>{formatPrice(p.currentPrice)}</p>
+            {isOnSale(p) && <p className="text-xs text-muted-foreground line-through tabular-nums mb-0.5">{formatPrice(p.listPrice, p.currency)}</p>}
+            <p className={cn("text-xl font-bold tabular-nums leading-none", isOnSale(p) && "text-green-400")}>{formatPrice(p.currentPrice, p.currency)}</p>
             {delta != null && (
               <p className={cn("mt-1.5 inline-flex items-center gap-0.5 text-xs font-medium tabular-nums",
                 delta < 0 ? "text-green-400" : "text-red-400")}>
                 {delta < 0 ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
-                {formatPrice(Math.abs(delta))}
+                {formatPrice(Math.abs(delta), p.currency)}
               </p>
             )}
             {p.alertThreshold != null && (
-              <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">Target {formatPrice(p.alertThreshold)}</p>
+              <p className="text-[11px] text-muted-foreground mt-1 tabular-nums">Target {formatPrice(p.alertThreshold, p.currency)}</p>
             )}
           </div>
         </div>
@@ -145,7 +147,8 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
                 className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-full text-[11px] bg-secondary border border-border hover:border-theme/40 hover:text-theme transition-colors truncate"
                 title={`${m.modName} — ${m.vehicleName}${m.price != null ? ` (budgeted ${formatPrice(m.price)})` : ""}`}>
                 <span className="truncate">{m.vehicleName} · {m.modName}</span>
-                {m.price != null && p.currentPrice != null && Math.abs(m.price - p.currentPrice) >= 0.5 && (
+                {/* budget vs price only makes sense in the same currency */}
+                {m.price != null && p.currentPrice != null && sameCurrency && Math.abs(m.price - p.currentPrice) >= 0.5 && (
                   <span className={cn("shrink-0 tabular-nums", p.currentPrice < m.price ? "text-green-400" : "text-red-400")}>
                     {p.currentPrice < m.price ? "−" : "+"}{formatPrice(Math.abs(p.currentPrice - m.price))}
                   </span>
@@ -193,7 +196,7 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
             <span className="truncate">Checked {timeAgo(p.lastChecked)}</span>
             {p.lowestPrice != null && p.highestPrice != null && p.lowestPrice !== p.highestPrice && (
               <span className="hidden sm:inline text-muted-foreground/70 truncate tabular-nums">
-                · Low <span className="text-green-400">{formatPrice(p.lowestPrice)}</span> · High <span className="text-red-400">{formatPrice(p.highestPrice)}</span>
+                · Low <span className="text-green-400">{formatPrice(p.lowestPrice, p.currency)}</span> · High <span className="text-red-400">{formatPrice(p.highestPrice, p.currency)}</span>
               </span>
             )}
           </span>
@@ -205,7 +208,7 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
             <Button size="sm" variant="ghost"
               className={cn("h-8 w-8 p-0", p.alertThreshold != null && "text-theme", hit && "text-green-400")}
               onClick={() => setAlertOpen((v) => !v)}
-              title={p.alertThreshold != null ? `Alert at ${formatPrice(p.alertThreshold)}` : "Set a price alert"} aria-label="Price alert" aria-expanded={alertOpen}>
+              title={p.alertThreshold != null ? `Alert at ${formatPrice(p.alertThreshold, p.currency)}` : "Set a price alert"} aria-label="Price alert" aria-expanded={alertOpen}>
               {p.alertThreshold != null ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
             </Button>
             <Button size="sm" variant="ghost" className={cn("h-8 w-8 p-0", emailOn && "text-theme")}
@@ -343,7 +346,7 @@ export function ProductCard({ product: p, settings, refreshing, onRefresh, onDel
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="date" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} minTickGap={24} />
                 <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} tickFormatter={(v) => `$${v}`} width={48} domain={["auto", "auto"]} />
-                <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [formatPrice(v), "Price"]} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [formatPrice(v, p.currency), "Price"]} />
                 <Line type="monotone" dataKey="price" stroke="hsl(var(--theme))" strokeWidth={2} dot={{ r: 2.5, fill: "hsl(var(--theme))" }} />
               </LineChart>
             </ResponsiveContainer>

@@ -147,6 +147,7 @@ export async function refreshProduct(id: string) {
   } else {
     data.listPrice = scraped.listPrice ?? null; // cleared again when the sale ends
     data.priceSource = scraped.priceSource ?? null;
+    data.currency = scraped.currency ?? null;
     const changed = p.currentPrice == null || Math.abs(p.currentPrice - price) > 0.004;
     data.currentPrice = price;
     // The number now comes from somewhere else on the page (or, for products tracked before this was recorded,
@@ -161,6 +162,9 @@ export async function refreshProduct(id: string) {
       // background check), the background check must not then compare the new number with the old one.
       data.evalPrice = price;
       data.pendingPrice = null;
+      // A target set while the old (possibly wrong) price was being read may already be "met" by the corrected
+      // price. That's not news — count it as already notified; it re-arms normally once the price goes above it.
+      if (p.alertThreshold != null && price <= p.alertThreshold) data.lastNotifiedPrice = price;
       data.saleSeen = isOnSale({ currentPrice: price, listPrice: scraped.listPrice ?? null });
       const st = stockState(scraped.availability);
       if (st) data.stockSeen = st;
@@ -194,6 +198,8 @@ export interface AlertItem {
   previousPrice: number | null;
   threshold: number | null;
   reason: "threshold" | "drop" | "restock" | "sale";
+  /** ISO currency of the shop's prices (null = the app's default, shown as $). */
+  currency?: string | null;
   /** The shop's crossed-out "was" price, for sale alerts. */
   listPrice?: number | null;
   /** Which of your cars (and mods) this product is for — filled in just before the email is built. */
@@ -235,7 +241,7 @@ export function evaluateAlert(
   if (!settings.emailEnabled) return { item: null, rearm };
 
   const base = {
-    id: after.id, title: after.title, url: after.url, vendor: after.vendor,
+    id: after.id, title: after.title, url: after.url, vendor: after.vendor, currency: after.currency,
     price, previousPrice: before.price, threshold: after.alertThreshold,
   };
 
@@ -265,7 +271,10 @@ export function evaluateAlert(
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-const money = (n: number) => `$${n.toFixed(2)}`;
+const money = (n: number, currency?: string | null) => {
+  try { return new Intl.NumberFormat("en-US", { style: "currency", currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : "USD" }).format(n); }
+  catch { return `$${n.toFixed(2)}`; }
+};
 const safeHref = (u: string) => (/^https?:\/\//i.test(u) ? esc(u) : "#");
 
 export function buildAlertEmail(items: AlertItem[], appUrl?: string) {
@@ -273,28 +282,28 @@ export function buildAlertEmail(items: AlertItem[], appUrl?: string) {
   const subject =
     items.length === 1
       ? items[0].reason === "restock"
-        ? `Back in stock: ${items[0].title.slice(0, 80)} (${money(items[0].price)})`
+        ? `Back in stock: ${items[0].title.slice(0, 80)} (${money(items[0].price, items[0].currency)})`
         : items[0].reason === "sale"
-        ? `On sale: ${items[0].title.slice(0, 80)} is ${money(items[0].price)}${items[0].forMods?.[0] ? ` — for your ${items[0].forMods[0].vehicle}` : ""}`
-        : `Price alert: ${items[0].title.slice(0, 80)} is now ${money(items[0].price)}`
+        ? `On sale: ${items[0].title.slice(0, 80)} is ${money(items[0].price, items[0].currency)}${items[0].forMods?.[0] ? ` — for your ${items[0].forMods[0].vehicle}` : ""}`
+        : `Price alert: ${items[0].title.slice(0, 80)} is now ${money(items[0].price, items[0].currency)}`
       : allRestock
         ? `${items.length} products are back in stock`
         : `Price alerts: ${items.length} updates on your tracked products`;
   const tag = (i: AlertItem) => (i.reason === "restock" ? "Back in stock" : i.reason === "sale" ? "On sale" : i.reason === "drop" ? "Price dropped" : "Target reached");
   const wasPrice = (i: AlertItem) => (i.reason === "sale" && i.listPrice ? i.listPrice : i.previousPrice != null && i.previousPrice !== i.price ? i.previousPrice : null);
   const saveLine = (i: AlertItem) => (i.reason === "sale" && i.listPrice && i.listPrice > i.price
-    ? `save ${money(i.listPrice - i.price)} (${Math.round(((i.listPrice - i.price) / i.listPrice) * 100)}% off)` : "");
+    ? `save ${money(i.listPrice - i.price, i.currency)} (${Math.round(((i.listPrice - i.price) / i.listPrice) * 100)}% off)` : "");
   const forLine = (i: AlertItem) => (i.forMods ?? []).map((m) => `${m.vehicle} — ${m.mod}`).join("; ");
 
   const text =
     items
       .map((i) => {
         const w = wasPrice(i);
-        const was = w != null ? ` (was ${money(w)})` : "";
-        const tgt = i.reason === "threshold" && i.threshold != null ? ` — your alert: ${money(i.threshold)}` : "";
+        const was = w != null ? ` (was ${money(w, i.currency)})` : "";
+        const tgt = i.reason === "threshold" && i.threshold != null ? ` — your alert: ${money(i.threshold, i.currency)}` : "";
         const save = saveLine(i) ? ` — ${saveLine(i)}` : "";
         const f = forLine(i);
-        return `• [${tag(i)}] ${i.title}\n  ${money(i.price)}${was}${save}${tgt}${f ? `\n  For: ${f}` : ""}\n  ${i.url}`;
+        return `• [${tag(i)}] ${i.title}\n  ${money(i.price, i.currency)}${was}${save}${tgt}${f ? `\n  For: ${f}` : ""}\n  ${i.url}`;
       })
       .join("\n\n") + (appUrl ? `\n\nOpen your tracker: ${appUrl}/products` : "") +
     "\n\nYou're getting this because email price alerts are on in Upshift Garage (Settings → Price Alerts).";
@@ -302,17 +311,17 @@ export function buildAlertEmail(items: AlertItem[], appUrl?: string) {
   const rows = items
     .map((i) => {
       const w = wasPrice(i);
-      const was = w != null ? `<span style="color:#888;text-decoration:line-through">${money(w)}</span> ` : "";
+      const was = w != null ? `<span style="color:#888;text-decoration:line-through">${money(w, i.currency)}</span> ` : "";
       const save = saveLine(i) ? `<div style="color:#16a34a;font-size:12px;font-weight:600">${esc(saveLine(i))}</div>` : "";
       const forMods = (i.forMods ?? []).length
         ? `<div style="margin-top:6px;font-size:12px;color:#444">🚗 For: ${(i.forMods ?? []).map((m) => `<strong>${esc(m.vehicle)}</strong> — ${esc(m.mod)}`).join("<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;")}</div>` : "";
       const tgt = i.reason === "threshold" && i.threshold != null
-        ? `<div style="color:#888;font-size:12px">Your alert: ${money(i.threshold)}</div>` : "";
+        ? `<div style="color:#888;font-size:12px">Your alert: ${money(i.threshold, i.currency)}</div>` : "";
       return `<tr><td style="padding:12px 0;border-bottom:1px solid #eee">
         <div style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#16a34a">${tag(i)}</div>
         <a href="${safeHref(i.url)}" style="font-weight:600;color:#2563eb;text-decoration:underline">${esc(i.title)} &rarr;</a>
         ${i.vendor ? `<div style="color:#888;font-size:12px">${esc(i.vendor)}</div>` : ""}
-        <div style="margin-top:4px;font-size:18px">${was}<strong style="color:#16a34a">${money(i.price)}</strong></div>${save}${tgt}${forMods}
+        <div style="margin-top:4px;font-size:18px">${was}<strong style="color:#16a34a">${money(i.price, i.currency)}</strong></div>${save}${tgt}${forMods}
         <div style="margin-top:10px"><a href="${safeHref(i.url)}" style="display:inline-block;padding:7px 14px;border-radius:8px;background:#2563eb;color:#ffffff;font-size:13px;font-weight:600;text-decoration:none">View product${i.vendor ? ` at ${esc(i.vendor)}` : ""}</a></div>
       </td></tr>`;
     })
@@ -567,6 +576,7 @@ export async function trackUrl(url: string): Promise<{ product: Tracked; created
       stockSeen: stockState(scraped.availability),
       listPrice: scraped.listPrice ?? null,
       priceSource: scraped.priceSource ?? null,
+      currency: scraped.currency ?? null,
       // Sale emails are on by default for new products (still needs the global email switch); a sale that's
       // already running when you start tracking isn't "news", so it doesn't count as a new sale
       notifySale: true,

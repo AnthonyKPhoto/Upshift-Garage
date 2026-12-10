@@ -115,6 +115,7 @@ model TrackedProduct {
   lastNotifiedAt  DateTime?
   lastError       String?    // why the last check failed, if it did
   notifyRestock   Boolean    @default(false) // email when it comes back in stock
+  currency        String?    // ISO code the shop prices in (EUR for a German shop); null = the user's own currency
   priceSource     String?    // where the price was read ("shopify" | "jsonld" | "meta" | "css") — see price-tracker.ts
   pendingPrice    Float?     // a big drop seen once, waiting to be confirmed by the next background check
   listPrice       Float?     // the crossed-out "was" price the shop shows, when it's on sale

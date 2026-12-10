@@ -3,6 +3,22 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.21.2] — 2026-12-10
+
+### Fixed
+- **Wrong prices on shops without structured data.** The fallback took the first element whose class contained "price": on
+  usrallyteam.com (Zen Cart) that's a tile in the "Customers also purchased" box ($250, $85, $35… instead of $269), and on
+  dmc-tuning.de the price box text "699€29%499€" was read as €29 (the "29%" badge). New `src/lib/page-price.ts`: candidates are
+  elements whose own text is exactly one money amount (sign before or after, US and EU number formats, never glued to "%");
+  recommendation/related/also-purchased/sidebar/header/footer/nav/cart areas are skipped; crossed-out / was / old / compare
+  amounts become the list price; the rest are scored by sitting in a price box, near the product title and appearing twice; and
+  two amounts next to a matching "NN %" badge are read as was → now (699 → 499 at 29 %). Checked against both real pages.
+- **Currencies:** each product now records its shop's currency (JSON-LD `priceCurrency`, price meta tags, Shopify's active
+  currency, or the sign next to the amount) and is shown and emailed in it (€499, not $499). Budget comparisons on mods are only
+  shown when the currencies match.
+- When a product's price source changes, an alert target that the corrected price already meets counts as already notified, so
+  the switch-over itself never sends a "target reached" email.
+
 ## [1.21.1] — 2026-12-07
 
 ### Fixed

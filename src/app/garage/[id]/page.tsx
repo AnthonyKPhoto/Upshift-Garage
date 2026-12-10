@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { isDoneStatus } from "@/lib/product-links";
+import { getPrefs } from "@/lib/prefs";
 import { MOD_IMAGE_CLASS, MOD_IMAGE_SIZES, MOD_IMAGE_SIZE_KEY, readModImageSize, type ModImageSize } from "@/lib/mod-image-size";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -84,7 +85,7 @@ interface RecallResult {
 interface TrackedPrice {
   id: string; currentPrice: number | null; previousPrice: number | null;
   lowestPrice: number | null; highestPrice: number | null; alertThreshold: number | null;
-  listPrice?: number | null; notifySale?: boolean;
+  listPrice?: number | null; notifySale?: boolean; currency?: string | null;
   availability: string | null; lastError: string | null;
 }
 
@@ -489,20 +490,20 @@ export default function VehicleDetailPage() {
               );
             }
             const out = !!t.availability && /out of stock|sold out|unavailable|discontinued|backorder/i.test(t.availability);
-            const diff = t.currentPrice != null && mod.price != null ? t.currentPrice - mod.price : null;
+            const diff = t.currentPrice != null && mod.price != null && (!t.currency || t.currency === getPrefs().currency) ? t.currentPrice - mod.price : null;
             const dropped = t.previousPrice != null && t.currentPrice != null && t.currentPrice < t.previousPrice - 0.004;
             return (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                 <span className="inline-flex items-center gap-1 text-xs text-theme font-medium">
                   <Tag className="w-3 h-3" />
-                  Tracking: {t.currentPrice != null ? formatPrice(t.currentPrice) : "no price yet"}
+                  Tracking: {t.currentPrice != null ? formatPrice(t.currentPrice, t.currency) : "no price yet"}
                 </span>
                 {t.listPrice != null && t.currentPrice != null && t.listPrice - t.currentPrice >= Math.max(0.5, t.listPrice * 0.03) && (
-                  <span className="text-xs text-rose-400 font-medium" title={`Shop shows ${formatPrice(t.listPrice)} crossed out`}>
+                  <span className="text-xs text-rose-400 font-medium" title={`Shop shows ${formatPrice(t.listPrice, t.currency)} crossed out`}>
                     🏷 On sale · {Math.round(((t.listPrice - t.currentPrice) / t.listPrice) * 100)}% off
                   </span>
                 )}
-                {dropped && <span className="text-xs text-green-400">▼ {formatPrice(t.previousPrice! - t.currentPrice!)}</span>}
+                {dropped && <span className="text-xs text-green-400">▼ {formatPrice(t.previousPrice! - t.currentPrice!, t.currency)}</span>}
                 {t.lowestPrice != null && t.highestPrice != null && t.lowestPrice !== t.highestPrice && t.currentPrice != null && t.currentPrice <= t.lowestPrice && (
                   <span className="text-xs text-green-400">· Lowest yet</span>
                 )}

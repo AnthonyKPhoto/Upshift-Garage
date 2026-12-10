@@ -6,7 +6,7 @@ export interface TrackedProduct {
   id: string; url: string; title: string; brand?: string | null; imageUrl?: string | null;
   description?: string | null; currentPrice?: number | null; lowestPrice?: number | null;
   highestPrice?: number | null; previousPrice?: number | null; alertThreshold?: number | null;
-  notifyEmail?: boolean; notifyRestock?: boolean; notifySale?: boolean; listPrice?: number | null; compareGroup?: string | null;
+  notifyEmail?: boolean; notifyRestock?: boolean; notifySale?: boolean; listPrice?: number | null; currency?: string | null; compareGroup?: string | null;
   lastNotifiedAt?: string | null; lastError?: string | null;
   vendor?: string | null; availability?: string | null; sku?: string | null;
   lastChecked?: string | null; createdAt: string; priceHistory: PriceHistory[];

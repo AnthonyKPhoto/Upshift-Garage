@@ -2,7 +2,8 @@ import dns from "dns/promises";
 import net from "net";
 import type { LookupOptions, LookupAddress } from "dns";
 import { fetch as undiciFetch, Agent } from "undici";
-import { parsePrice, isSanePrice } from "@/lib/price-sanity";
+import { isSanePrice } from "@/lib/price-sanity";
+import { parsePrice, findPagePrice } from "@/lib/page-price";
 
 interface ScrapedProduct {
   title: string;
@@ -15,6 +16,8 @@ interface ScrapedProduct {
   sku: string | null;
   /** The "was" / list / compare-at price the shop shows next to the current one (a sale marker), when one is found. */
   listPrice?: number | null;
+  /** ISO currency of the price (EUR for a German shop…), when the page says. */
+  currency?: string | null;
   /** Where the price came from ("shopify" | "jsonld" | "meta" | "css"). A change between checks means the number
    *  may be measuring something else (another variant, a different element), so it must not be read as a drop. */
   priceSource?: string | null;
@@ -190,7 +193,7 @@ function sanitizeImageUrl(url: string | null | undefined): string | null {
 // list prices, shipping thresholds, etc.), so it's preferred when present.
 
 export interface LdProduct {
-  name?: string; price?: number; listPrice?: number; availability?: string;
+  name?: string; price?: number; listPrice?: number; currency?: string; availability?: string;
   image?: string; brand?: string; sku?: string; description?: string;
 }
 
@@ -282,6 +285,8 @@ export function extractJsonLd($: any, pageUrl?: string): LdProduct | null {
     name: firstString(product.name),
     price: best?.p,
     listPrice,
+    currency: firstString(best?.o.priceCurrency) ??
+      firstString((asArray(best?.o.priceSpecification as Record<string, unknown> | undefined)[0] as Record<string, unknown> | undefined)?.priceCurrency),
     availability: prettyAvailability(best?.o.availability ?? offers[0]?.availability),
     image: firstString(product.image),
     brand: typeof brand === "string" ? brand : firstString((brand as Record<string, unknown> | undefined)?.name),
@@ -474,26 +479,31 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
     // Price
     let price: number | null = shop?.price ?? ld?.price ?? null;
     let priceSource: string | null = shop ? "shopify" : ld?.price != null ? "jsonld" : null;
-    const priceSelectors = [
-      '[itemprop="price"]',
-      ".price",
-      ".product-price",
-      '[class*="price"]',
-      'meta[property="og:price:amount"]',
-      'meta[name="twitter:data1"]',
-    ];
-    for (const sel of price != null ? [] : priceSelectors) {
-      const el = $(sel).first();
-      const val = el.attr("content") || el.attr("data-price") || el.text();
-      const n = val ? parsePrice(val) : null;
-      if (n != null) { price = n; priceSource = sel.startsWith("meta") ? "meta" : "css"; break; }
+    let currency: string | null = ld?.currency ?? null;
+    let pageList: number | null = null;
+    // Machine-readable price tags the shop put there on purpose
+    if (price == null) {
+      for (const sel of ['meta[property="product:price:amount"]', 'meta[property="og:price:amount"]', '[itemprop="price"][content]']) {
+        const n = parsePrice($(sel).first().attr("content") || "");
+        if (n != null) { price = n; priceSource = "meta"; break; }
+      }
     }
+    // Last resort: read it off the page (see src/lib/page-price.ts for how the right amount is picked)
+    if (price == null) {
+      const found = findPagePrice($);
+      if (found) { price = found.price; pageList = found.listPrice; currency = currency ?? found.currency; priceSource = "page"; }
+    }
+    currency = currency
+      ?? $('meta[property="product:price:currency"], meta[property="og:price:currency"], [itemprop="priceCurrency"][content]').first().attr("content")
+      ?? html.match(/Shopify\.currency\s*=\s*\{\s*"active"\s*:\s*"([A-Z]{3})"/)?.[1]
+      ?? null;
+    if (currency && !/^[A-Z]{3}$/.test(currency.toUpperCase())) currency = null;
 
     // Last line of defence: never report an impossible price (0, a misread id…) — "no price" is honest.
     if (!isSanePrice(price)) { price = null; priceSource = null; }
 
     // Shopify's own compare-at price is authoritative (including "no sale"); otherwise read it off the page.
-    const listPrice = shop ? shop.listPrice : extractListPrice($, price, ld?.listPrice);
+    const listPrice = shop ? shop.listPrice : (pageList ?? extractListPrice($, price, ld?.listPrice));
 
     // Image — sanitized to prevent javascript:/data: storage
     const rawImageUrl =
@@ -539,6 +549,7 @@ export async function scrapeProduct(url: string): Promise<ScrapedProduct> {
       price,
       listPrice,
       priceSource: price != null ? priceSource : null,
+      currency: price != null && currency ? currency.toUpperCase() : null,
       imageUrl: sanitizeImageUrl(rawImageUrl ? new URL(rawImageUrl, url).toString() : null),
       brand: brand ? brand.slice(0, 100) : null,
       description: description ? description.slice(0, 500) : null,
