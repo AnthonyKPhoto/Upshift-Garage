@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Plus, Trash2, Link, Edit2, Check, X } from "lucide-react";
+import { ExternalLink, Plus, Trash2, Link, Edit2, Check, X, Globe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface VehicleLink {
@@ -25,6 +25,11 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 interface FormState { title: string; url: string; description: string; category: string; }
+/** "forum.example.com" — shown under each link so you can see where it goes. */
+function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+}
+
 const EMPTY_FORM: FormState = { title: "", url: "", description: "", category: "" };
 
 export function LinksTab({ vehicleId }: { vehicleId: string }) {
@@ -204,7 +209,7 @@ export function LinksTab({ vehicleId }: { vehicleId: string }) {
           </div>
           <div className="space-y-2">
             {catLinks.map((link) => (
-              <Card key={link.id} className="hover:border-border/60 transition-colors group">
+              <Card key={link.id} className="hover:border-theme/40 hover:shadow-md transition-all group">
                 <CardContent className="p-3">
                   {editingId === link.id ? (
                     <div className="space-y-2">
@@ -242,25 +247,36 @@ export function LinksTab({ vehicleId }: { vehicleId: string }) {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-start gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <a
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-sm hover:text-theme transition-colors flex items-center gap-1.5"
-                          >
+                    <div className="flex items-center gap-3">
+                      {/* The whole left side is the link: accent-coloured, underlined title, the site it goes to, and an
+                          icon tile, so it reads as "click me" at a glance (it used to look like plain text). */}
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group/link flex flex-1 min-w-0 items-start gap-3 rounded-lg -m-1 p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-theme"
+                        title={`Open ${link.url}`}
+                      >
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-theme/10 text-theme ring-1 ring-theme/20 group-hover/link:bg-theme group-hover/link:text-white transition-colors">
+                          <ExternalLink className="w-4 h-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-sm text-theme underline decoration-theme/40 underline-offset-[3px] group-hover/link:decoration-theme break-words">
                             {link.title}
-                            <ExternalLink className="w-3 h-3 opacity-60 flex-shrink-0" />
-                          </a>
-                        </div>
-                        {link.description && (
-                          <p className="text-xs text-muted-foreground mt-1">{link.description}</p>
-                        )}
-                        <p className="text-xs text-muted-foreground/50 mt-0.5 truncate font-mono">{link.url}</p>
-                      </div>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground truncate">
+                            <Globe className="w-3 h-3 shrink-0" />{hostOf(link.url)}
+                          </span>
+                          {link.description && (
+                            <span className="block text-xs text-muted-foreground mt-1">{link.description}</span>
+                          )}
+                        </span>
+                      </a>
+                      <a href={link.url} target="_blank" rel="noopener noreferrer"
+                        className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-theme/40 bg-theme/10 px-3 py-1.5 text-xs font-semibold text-theme hover:bg-theme hover:text-white transition-colors">
+                        Open <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <div className="flex gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0">
                         <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => startEdit(link)}>
                           <Edit2 className="w-3 h-3" />
                         </Button>

@@ -1,4 +1,10 @@
-## Upshift Garage v1.21.2
+## Upshift Garage v1.22.0
+
+### ✨ New
+- **Choose your car photo size** — Small, Medium or Large, for the photo on each car's page, the Garage page and the dashboard. Use the **S · M · L** switch on the Garage page or a car's page, or **Settings → General**. It's saved to your account.
+- **Easier-to-spot links** — in a car's **Links** tab, every saved link now looks like a link: coloured and underlined, shows which site it goes to, and has an **Open** button. Click anywhere on the row to open it.
+
+## v1.21.2
 
 ### 🐛 Fixes
 - **Correct prices on smaller shops.** On shops that don't publish structured price data, the tracker could read a price from a "customers also purchased" box (usrallyteam.com showed $35 instead of $269) or mistake a discount badge for the price (dmc-tuning.de showed €29 instead of €499). It now reads the product's own price box, ignores recommendation boxes and discount badges, and recognises the crossed-out "was" price.

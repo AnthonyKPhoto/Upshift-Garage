@@ -415,6 +415,11 @@ ones so nothing can vanish) and `Prefs.vehicleOrder` (vehicle ids; unlisted vehi
 aren't links while editing). Saved per account via `setPrefs()`. Outside edit mode, Activity + Quick Access render side by side
 when adjacent.
 
+## Car photo size
+
+`Prefs.carPhotoSize` ("sm" | "md" | "lg", default "md" = the original sizes) → `CAR_PHOTO_CLASS` in `src/lib/car-photo-size.ts` (header /
+garage / dashboard). The `<CarPhotoSizeSwitch />` (Garage page, vehicle page header) and Settings → General → Appearance all write it.
+
 ## Per-user display prefs
 
 `src/lib/prefs.ts` — interface size (root font-size), sidebar width, reduce motion, currency, show cents, date

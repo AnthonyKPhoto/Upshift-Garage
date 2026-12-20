@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import {
   getPrefs, setPrefs, UI_SCALES, SIDEBAR_WIDTHS, CURRENCIES, DATE_FORMATS, type Prefs,
 } from "@/lib/prefs";
+import { CAR_PHOTO_SIZES } from "@/lib/car-photo-size";
 
 // Extra display customization shown inside Settings → General → Appearance.
 // Interface size, sidebar width and reduce-motion apply instantly. Currency,
@@ -61,6 +62,12 @@ export function AppearanceExtras() {
         <p className={LABEL}>Interface size</p>
         <Segmented value={prefs.uiScale} options={UI_SCALES} onChange={(v) => change({ uiScale: v })} />
         <p className="text-xs text-muted-foreground mt-2">Scales text and spacing everywhere. Compact fits more on screen.</p>
+      </div>
+
+      <div className="mt-5">
+        <p className={LABEL}>Car photo size</p>
+        <Segmented value={prefs.carPhotoSize} options={CAR_PHOTO_SIZES} onChange={(v) => change({ carPhotoSize: v })} />
+        <p className="text-xs text-muted-foreground mt-2">How big your cars&apos; photos are on the dashboard, the Garage page and each car&apos;s page. Also on the Garage page itself.</p>
       </div>
 
       <div className="mt-5">

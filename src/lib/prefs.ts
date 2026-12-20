@@ -40,6 +40,8 @@ export interface Prefs {
   dashboardOrder: DashboardSection[];
   /** Vehicle ids in the user's order; vehicles not listed keep their default order after these. */
   vehicleOrder: string[];
+  /** Size of car photos on the vehicle page, Garage page and dashboard. */
+  carPhotoSize: "sm" | "md" | "lg";
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -52,7 +54,7 @@ export const DEFAULT_PREFS: Prefs = {
   material: "classic",
   glassOpacity: 100, glassBlur: 100, glassSaturation: 100, glassEdge: 100, glassShadow: 100, glassRadius: 24,
   bgMode: "mesh", bgDim: 30, bgBlur: 0,
-  dashboardOrder: DASHBOARD_SECTIONS, vehicleOrder: [],
+  dashboardOrder: DASHBOARD_SECTIONS, vehicleOrder: [], carPhotoSize: "md",
 };
 
 /** Allowed range for each numeric glass/background preference (also enforced server-side via sanitizePrefs). */
@@ -119,6 +121,7 @@ export function sanitizePrefs(input: unknown): Partial<Prefs> {
     const seen = Array.from(new Set(o.dashboardOrder.filter((x): x is DashboardSection => DASHBOARD_SECTIONS.includes(x as DashboardSection))));
     out.dashboardOrder = [...seen, ...DASHBOARD_SECTIONS.filter((x) => !seen.includes(x))];
   }
+  if (o.carPhotoSize === "sm" || o.carPhotoSize === "md" || o.carPhotoSize === "lg") out.carPhotoSize = o.carPhotoSize;
   if (Array.isArray(o.vehicleOrder)) {
     out.vehicleOrder = Array.from(new Set(o.vehicleOrder.filter((x): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(x)))).slice(0, 500);
   }

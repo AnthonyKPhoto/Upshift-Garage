@@ -9,6 +9,9 @@ import { Car, Plus, Wrench, Edit2, Trash2, TrendingUp, DollarSign, Zap, ArrowRig
 import { AddVehicleDialog } from "@/components/vehicles/AddVehicleDialog";
 import { formatCurrency, calcBuildCompletion } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { usePrefs } from "@/hooks/use-prefs";
+import { CAR_PHOTO_CLASS } from "@/lib/car-photo-size";
+import { CarPhotoSizeSwitch } from "@/components/CarPhotoSizeSwitch";
 
 interface Vehicle {
   id: string;
@@ -30,6 +33,7 @@ interface Vehicle {
 
 function VehicleCard({ vehicle, onEdit, onDelete }: { vehicle: Vehicle; onEdit: () => void; onDelete: () => void }) {
   const [imgErr, setImgErr] = useState(false);
+  const { carPhotoSize } = usePrefs();
   const completion = calcBuildCompletion(vehicle.modifications);
   const installedMods = vehicle.modifications.filter((m) => m.status === "INSTALLED");
   const installedValue = installedMods.reduce((s, m) => s + (m.price ?? 0), 0);
@@ -44,7 +48,7 @@ function VehicleCard({ vehicle, onEdit, onDelete }: { vehicle: Vehicle; onEdit: 
     <Link href={`/garage/${vehicle.id}`} className="block">
       <div className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card hover:border-theme/30 transition-all duration-200 cursor-pointer">
         {/* Photo area */}
-        <div className="relative h-48 bg-secondary overflow-hidden">
+        <div className={`relative ${CAR_PHOTO_CLASS.garage[carPhotoSize]} bg-secondary overflow-hidden transition-[height] duration-200`}>
           {vehicle.photoUrl && !imgErr ? (
             vehicle.photoUrl.startsWith("data:") ? (
               <img
@@ -221,7 +225,8 @@ export default function GaragePage() {
                   : `${vehicles.length} vehicle${vehicles.length !== 1 ? "s" : ""} · ${totalMods} mod${totalMods !== 1 ? "s" : ""} tracked`}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              {vehicles.length > 0 && <CarPhotoSizeSwitch />}
               {vehicles.length >= 2 && (
                 <Link href="/garage/compare">
                   <Button variant="outline" size="sm" className="gap-1.5">

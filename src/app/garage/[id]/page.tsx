@@ -12,6 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { isDoneStatus } from "@/lib/product-links";
 import { getPrefs } from "@/lib/prefs";
+import { usePrefs } from "@/hooks/use-prefs";
+import { CAR_PHOTO_CLASS } from "@/lib/car-photo-size";
+import { CarPhotoSizeSwitch } from "@/components/CarPhotoSizeSwitch";
 import { MOD_IMAGE_CLASS, MOD_IMAGE_SIZES, MOD_IMAGE_SIZE_KEY, readModImageSize, type ModImageSize } from "@/lib/mod-image-size";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -128,6 +131,7 @@ export default function VehicleDetailPage() {
   const [modView, setModView] = useState<"normal" | "compact" | "kanban" | "timeline" | "gallery">("normal");
   const [lightboxMod, setLightboxMod] = useState<Modification | null>(null);
   const [imgSize, setImgSize] = useState<ModImageSize>("sm");
+  const prefs = usePrefs();
   useEffect(() => { setImgSize(readModImageSize()); }, []);
   const changeImgSize = (s: ModImageSize) => { setImgSize(s); try { localStorage.setItem(MOD_IMAGE_SIZE_KEY, s); } catch { /* private mode */ } };
   const [buildCardOpen, setBuildCardOpen] = useState(false);
@@ -576,7 +580,7 @@ export default function VehicleDetailPage() {
         {/* Main row: photo + info */}
         <div className="relative flex gap-4 sm:gap-5 items-start">
           {/* Photo — wider, more landscape */}
-          <div className="relative w-28 h-20 sm:w-40 sm:h-[7.5rem] rounded-xl overflow-hidden bg-secondary flex-shrink-0 ring-1 ring-border/40 shadow-lg">
+          <div className={`relative ${CAR_PHOTO_CLASS.header[prefs.carPhotoSize]} rounded-xl overflow-hidden bg-secondary flex-shrink-0 ring-1 ring-border/40 shadow-lg transition-all duration-200`}>
             {vehicle.photoUrl ? (
               vehicle.photoUrl.startsWith("data:") ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -608,6 +612,7 @@ export default function VehicleDetailPage() {
               </div>
               {/* Actions: Edit + More dropdown */}
               <div className="flex items-center gap-1.5 shrink-0">
+                <CarPhotoSizeSwitch className="hidden sm:inline-flex h-8 p-0.5 [&>button]:w-6 [&>button]:h-6" />
                 <Button variant="outline" size="sm" onClick={() => setEditVehicleOpen(true)} className="gap-1.5 h-8">
                   <Edit2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Edit</span>

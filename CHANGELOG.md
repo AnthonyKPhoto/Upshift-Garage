@@ -3,6 +3,17 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.22.0] — 2026-12-20
+
+### Added
+- **Car photo size** — Small / Medium / Large car photos, saved to your account (`Prefs.carPhotoSize`, `src/lib/car-photo-size.ts`).
+  Applies to the photo at the top of a vehicle's page, the Garage page cards and the dashboard cards. Change it with the S·M·L switch on
+  the Garage page or a vehicle's page, or in Settings → General → Appearance. Medium is the previous look.
+
+### Changed
+- **Links tab:** each saved link now clearly reads as a link — accent-coloured underlined title, the site it goes to, an icon tile, an
+  always-visible **Open** button, and the whole row opens it (new tab). Edit/delete stay visible on touch screens.
+
 ## [1.21.2] — 2026-12-10
 
 ### Fixed

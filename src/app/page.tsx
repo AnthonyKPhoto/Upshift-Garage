@@ -9,6 +9,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { usePrefs } from "@/hooks/use-prefs";
+import { CAR_PHOTO_CLASS } from "@/lib/car-photo-size";
 import { setPrefs, DASHBOARD_SECTIONS, type DashboardSection } from "@/lib/prefs";
 import Link from "next/link";
 import Image from "next/image";
@@ -337,6 +338,7 @@ function GarageGrid({ vehicles, editing, sensors, onDragEnd }: {
 
 function VehicleCard({ vehicle, editing = false }: { vehicle: Vehicle; editing?: boolean }) {
   const [imgErr, setImgErr] = useState(false);
+  const { carPhotoSize } = usePrefs();
   const completion = calcBuildCompletion(vehicle.modifications);
   const installedValue = vehicle.modifications
     .filter(m => m.status === "INSTALLED")
@@ -347,7 +349,7 @@ function VehicleCard({ vehicle, editing = false }: { vehicle: Vehicle; editing?:
   const card = (
       <div className="rounded-2xl border border-border/60 bg-card overflow-hidden hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/25 hover:border-theme/30 transition-all duration-200">
         {/* Photo / hero */}
-        <div className="relative h-44 overflow-hidden bg-secondary">
+        <div className={`relative ${CAR_PHOTO_CLASS.dashboard[carPhotoSize]} overflow-hidden bg-secondary transition-[height] duration-200`}>
           {hasPhoto ? (
             vehicle.photoUrl!.startsWith("data:") ? (
               // eslint-disable-next-line @next/next/no-img-element
