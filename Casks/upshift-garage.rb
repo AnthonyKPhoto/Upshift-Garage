@@ -1,9 +1,9 @@
 cask "upshift-garage" do
   arch arm: "arm64", intel: "x64"
 
-  version "1.22.0"
-  sha256 arm:   "4079da90c9df8f28d682b6e575b708545922963d6a51123559b203449734aa2e",
-         intel: "9c70b514b0905920a9e5bd222486848e2c299f05fb8af6de7817302b06320671"
+  version "1.22.1"
+  sha256 arm:   "eac0a1073a41c415c5060ef142dfb7e194a24439441e0ead04aa8167b29e0046",
+         intel: "3d4a6ffe5ff423dc813ef06b389a85bef2b6dd7eb04b1a78c9afcbf9725e8619"
 
   url "https://github.com/AnthonyKPhoto/Upshift-Garage/releases/download/v#{version}/UpshiftGarage-#{version}-mac-#{arch}.dmg"
   name "Upshift Garage"
