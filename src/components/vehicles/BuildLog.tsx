@@ -315,21 +315,22 @@ export function BuildLog({ vehicleId }: { vehicleId: string }) {
           {groups.map((group) => (
             <div key={group.label}>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">{group.label}</h3>
-              {/* Three columns: the date (0–40px), the timeline gutter (line + dot centred at 52px), then the entry.
-                  The date used to sit under the dot, which covered its first digit ("20" read as "●0"). */}
-              <div className="relative pl-[4.5rem]">
-                <div className="absolute left-[52px] top-1 bottom-1 w-px bg-border" />
+              {/* Three columns: the date (0–2.75rem), the timeline gutter (line + dot centred at 3.75rem), then the entry
+                  from 5rem. Everything is in rem so it all scales together with Settings → Interface size / browser zoom —
+                  mixing px and rem let the date slide into the dot at the larger sizes ("25●"). */}
+              <div className="relative pl-[5rem]">
+                <div className="absolute left-[3.75rem] top-1 bottom-1 w-px -translate-x-1/2 bg-border" />
                 <div className="space-y-4">
                   {group.items.map((entry) => {
                     const { day, weekday } = dayParts(entry.entryDate);
                     const isEditing = editingId === entry.id;
                     return (
                       <div key={entry.id} className="relative">
-                        <div className="absolute -left-[4.5rem] top-0.5 w-10 text-right tabular-nums">
+                        <div className="absolute -left-[5rem] top-0.5 w-[2.75rem] text-right tabular-nums">
                           <div className="text-base font-bold leading-none">{day}</div>
                           <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide mt-1">{weekday}</div>
                         </div>
-                        <div className="absolute -left-[25px] top-1.5 w-2.5 h-2.5 rounded-full bg-theme ring-[3px] ring-theme/25" />
+                        <div className="absolute -left-[1.25rem] top-1.5 w-2.5 h-2.5 -translate-x-1/2 rounded-full bg-theme ring-[3px] ring-theme/25" />
 
                         <div className="rounded-xl border border-border/60 bg-secondary/30 p-4">
                           {isEditing ? (

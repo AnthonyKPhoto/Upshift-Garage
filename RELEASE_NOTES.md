@@ -1,4 +1,9 @@
-## Upshift Garage v1.22.1
+## Upshift Garage v1.22.2
+
+### 🐛 Fixes
+- **Journal dates, properly this time** — with a larger interface size or browser zoom the day number still ran into the timeline dot. The date, dot and line now scale together at every size.
+
+## v1.22.1
 
 ### 🐛 Fixes
 - **Journal dates are readable again** — the timeline dot no longer covers the day number (a "20" could look like "10"). The date now sits in its own column next to the timeline.

@@ -3,6 +3,13 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.22.2] — 2026-12-21
+
+### Fixed
+- Journal timeline, again: 1.22.1 positioned the date column in rem but the dot and line in px, so with a larger Interface size or
+  browser zoom the date slid into the dot ("25●"). All three are now in rem and scale together; measured at Compact / Default / Large
+  and 125–150 % zoom (10–17 px gap between day and dot, dot exactly on the line).
+
 ## [1.22.1] — 2026-12-21
 
 ### Fixed
