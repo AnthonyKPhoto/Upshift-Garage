@@ -1,4 +1,9 @@
-## Upshift Garage v1.22.0
+## Upshift Garage v1.22.1
+
+### 🐛 Fixes
+- **Journal dates are readable again** — the timeline dot no longer covers the day number (a "20" could look like "10"). The date now sits in its own column next to the timeline.
+
+## v1.22.0
 
 ### ✨ New
 - **Choose your car photo size** — Small, Medium or Large, for the photo on each car's page, the Garage page and the dashboard. Use the **S · M · L** switch on the Garage page or a car's page, or **Settings → General**. It's saved to your account.

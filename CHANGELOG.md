@@ -3,6 +3,12 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.22.1] — 2026-12-21
+
+### Fixed
+- **Journal (build log) dates were hard to read:** the day number sat under the timeline dot, which covered its first digit ("20" read as
+  "●0" or "10"). The timeline now has three columns — date, then the line and dot, then the entry — with a bolder day number.
+
 ## [1.22.0] — 2026-12-20
 
 ### Added
