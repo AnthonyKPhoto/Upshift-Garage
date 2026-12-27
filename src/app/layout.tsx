@@ -6,6 +6,7 @@ import { AccountMenu } from "@/components/layout/AccountMenu";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SetupWizard } from "@/components/SetupWizard";
+import { PriceAlertsPopup } from "@/components/products/PriceAlertsPopup";
 
 export const metadata: Metadata = {
   title: "Upshift Garage — Vehicle Modification Manager",
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <BottomNav />
         <SetupWizard />
+        <PriceAlertsPopup />
         <Toaster />
       </body>
     </html>

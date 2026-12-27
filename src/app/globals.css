@@ -409,8 +409,10 @@ html[data-material] [role="dialog"] { border-radius: var(--g-r-modal) !important
 html[data-material] [role="menu"], html[data-material] [role="listbox"], html[data-material] [class*="bg-popover"] { border-radius: 20px; padding: 6px; }
 /* Small popups are dense text over whatever is underneath — the blur can't always be relied on to hide it
    (it was missing behind the vehicle page's More menu), so they get a near-solid tint of the heavy material. */
-html[data-material] [role="menu"], html[data-material] [role="listbox"] {
+html[data-material] [role="menu"], html[data-material] [role="listbox"],
+html[data-material] [data-solid-popup] {
   background-color: rgb(var(--g-heavy-rgb) / 0.94) !important;
+  -webkit-backdrop-filter: var(--g-heavy-filter); backdrop-filter: var(--g-heavy-filter);
 }
 /* Rows inside a 20px-round menu, 6px in: a 14px radius follows the menu's curve, so a highlighted first/last
    row never pokes out past the corner. */

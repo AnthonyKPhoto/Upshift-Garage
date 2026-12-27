@@ -1,4 +1,11 @@
-## Upshift Garage v1.22.2
+## Upshift Garage v1.23.0
+
+### ✨ Better price-alert pop-up
+- The pop-up in the corner (website and desktop app) now shows **each deal on its own row**: the part's photo and name, the shop, the price with the old price crossed out and how much you save, an **On sale −29%** or **Target hit** badge, and which of your cars it's for.
+- The header tells you at a glance how many deals there are ("3 on sale · 2 at your target"). Click a row to open the product, or **Open tracker** to see them all.
+- It includes sales as well as target prices, and once you close it, it only comes back when there's a new or cheaper deal.
+
+## v1.22.2
 
 ### 🐛 Fixes
 - **Journal dates, properly this time** — with a larger interface size or browser zoom the day number still ran into the timeline dot. The date, dot and line now scale together at every size.

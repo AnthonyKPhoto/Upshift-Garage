@@ -3,6 +3,16 @@
 All notable changes to **Upshift Garage** (formerly BuildVerse). Full release notes, with downloads, are on the
 [Releases page](../../releases). Versions follow [semantic versioning](https://semver.org).
 
+## [1.23.0] — 2026-12-27
+
+### Changed
+- **Price-alert pop-up redesigned** (web and desktop): the corner toast that listed several deals as one run-on line of names is now a
+  card (`src/components/products/PriceAlertsPopup.tsx`) with one row per deal — photo, name, shop, price in the shop's currency with the
+  crossed-out price and the amount saved, "On sale −29 %" / "Target hit" badges, and which car + mod it's for. Header counts deals
+  ("3 on sale · 2 at your target"); three rows by default with "N more"; each row opens the product; "Open tracker" button.
+  It now includes sales as well as target hits, and only reappears when something is new or cheaper (dismissed deals are remembered per
+  browser, `localStorage["bv-deals-seen"]`). `GET /api/products/alerts` returns the richer, sorted data.
+
 ## [1.22.2] — 2026-12-21
 
 ### Fixed
