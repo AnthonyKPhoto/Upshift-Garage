@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/current-user";
-import { loadConfig, saveConfig, llFetch, mapRecord, LL_RECORD_TYPES, LLRecord, LLRecordType } from "@/lib/lubelogger";
+import { loadConfig, saveConfig, llFetch, llJson, mapRecord, LL_RECORD_TYPES, LLRecord, LLRecordType } from "@/lib/lubelogger";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(req: NextRequest) {
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        const records: LLRecord[] = await res.json();
+        const records = await llJson<LLRecord[]>(res);
         if (!Array.isArray(records)) continue;
 
         for (const rec of records) {

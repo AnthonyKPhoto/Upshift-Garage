@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadConfig, llFetch, normaliseUrl, LubeLoggerConfig } from "@/lib/lubelogger";
+import { loadConfig, llFetch, llJson, normaliseUrl, LubeLoggerConfig } from "@/lib/lubelogger";
 import { requireAdmin } from "@/lib/auth/current-user";
 import { prisma } from "@/lib/prisma";
 
@@ -16,10 +16,10 @@ async function fetchLLAndBVVehicles(cfg: LubeLoggerConfig) {
   ]);
 
   if (!llRes.ok) {
-    throw new Error(`LubeLogger returned ${llRes.status}`);
+    throw new Error(`LubeLogger returned HTTP ${llRes.status}`);
   }
 
-  const llVehicles = await llRes.json();
+  const llVehicles = await llJson(llRes);
   return { llVehicles, bvVehicles };
 }
 

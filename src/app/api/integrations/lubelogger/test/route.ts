@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadConfig, llFetch, normaliseUrl, LubeLoggerConfig } from "@/lib/lubelogger";
+import { loadConfig, llFetch, llJson, normaliseUrl, LubeLoggerConfig, LubeLoggerError, describeHtmlReply } from "@/lib/lubelogger";
 import { requireAdmin } from "@/lib/auth/current-user";
 
 // See src/app/api/health/route.ts for why this matters.
@@ -10,7 +10,7 @@ async function tryFetch(cfg: LubeLoggerConfig, path: string) {
 }
 
 async function tryFetchNoAuth(url: string, path: string): Promise<Response> {
-  return fetch(`${normaliseUrl(url)}${path}`);
+  return fetch(`${normaliseUrl(url)}${path}`, { signal: AbortSignal.timeout(20_000) });
 }
 
 async function runTest(cfg: LubeLoggerConfig) {
@@ -21,20 +21,13 @@ async function runTest(cfg: LubeLoggerConfig) {
     const contentType = res.headers.get("content-type") ?? "";
 
     if (!res.ok) {
-      if (contentType.includes("text/html")) {
-        return NextResponse.json(
-          { error: "Your reverse proxy (Authelia/nginx) is blocking the request. Use API Key auth and configure your proxy to forward the Authorization header to LubeLogger." },
-          { status: 502 }
-        );
-      }
-
       // Check if LubeLogger is accessible without auth (auth disabled)
       if (!res.ok) {
         const retry = await tryFetchNoAuth(cfg.url, "/api/vehicles").catch(() => null);
         if (retry?.ok) {
           const retryType = retry.headers.get("content-type") ?? "";
           if (!retryType.includes("text/html")) {
-            const vehicles = await retry.json().catch(() => []);
+            const vehicles = await llJson(retry).catch(() => []);
             return NextResponse.json({
               ok: true,
               url: normaliseUrl(cfg.url),
@@ -58,26 +51,23 @@ async function runTest(cfg: LubeLoggerConfig) {
         );
       }
       const text = await res.text().catch(() => "");
+      if (contentType.includes("text/html") || /^\s*</.test(text)) {
+        return NextResponse.json({ error: describeHtmlReply(res, text) }, { status: 502 });
+      }
       return NextResponse.json(
-        { error: `LubeLogger returned ${res.status}`, detail: text.slice(0, 200) },
+        { error: `LubeLogger returned HTTP ${res.status}`, detail: text.slice(0, 200) },
         { status: 502 }
       );
     }
 
-    if (contentType.includes("text/html")) {
-      return NextResponse.json(
-        { error: "Your reverse proxy (Authelia/nginx) is blocking the request. Use API Key auth and configure your proxy to forward the Authorization header to LubeLogger." },
-        { status: 502 }
-      );
-    }
-
-    const vehicles = await res.json();
+    const vehicles = await llJson(res);
     return NextResponse.json({
       ok: true,
       url: normaliseUrl(cfg.url),
       vehicleCount: Array.isArray(vehicles) ? vehicles.length : 0,
     });
   } catch (err) {
+    if (err instanceof LubeLoggerError) return NextResponse.json({ error: err.message }, { status: 502 });
     const msg = err instanceof Error ? err.message : String(err);
     const friendly =
       msg.includes("fetch") || msg.includes("ECONNREFUSED") || msg.includes("ENOTFOUND")

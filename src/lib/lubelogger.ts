@@ -105,11 +105,51 @@ export async function getAuthHeaders(cfg: LubeLoggerConfig): Promise<Record<stri
   throw new Error("No credentials configured");
 }
 
-// Authenticated fetch against LubeLogger
+// Authenticated fetch against LubeLogger. 20 s timeout: a hung LubeLogger behind Cloudflare otherwise ends in
+// Cloudflare's own HTML error page (524) reaching the browser instead of a readable message.
 export async function llFetch(cfg: LubeLoggerConfig, path: string): Promise<Response> {
   const base = normaliseUrl(cfg.url);
   const headers = await getAuthHeaders(cfg);
-  return fetch(`${base}${path}`, { headers });
+  try {
+    return await fetch(`${base}${path}`, { headers: { Accept: "application/json", ...headers }, signal: AbortSignal.timeout(20_000) });
+  } catch (err) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      throw new LubeLoggerError(`${base} didn't answer within 20 seconds — check that LubeLogger is running and reachable from the Upshift Garage server.`);
+    }
+    throw err;
+  }
+}
+
+/** An error whose message is already written for the user. */
+export class LubeLoggerError extends Error {}
+
+/**
+ * Read a LubeLogger API response as JSON. Never calls res.json() blindly: a sign-in page, a Cloudflare challenge or
+ * a reverse-proxy error page comes back as HTML (sometimes with status 200), and "Unexpected token '<'" tells nobody
+ * anything. Throws a LubeLoggerError that says which of those it was.
+ */
+export async function llJson<T = unknown>(res: Response): Promise<T> {
+  const text = await res.text().catch(() => "");
+  const type = res.headers.get("content-type") ?? "";
+  if (type.includes("text/html") || /^\s*</.test(text)) throw new LubeLoggerError(describeHtmlReply(res, text));
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new LubeLoggerError(`LubeLogger answered with something that isn't data (HTTP ${res.status}${type ? `, ${type.split(";")[0]}` : ""}). Check the URL points at LubeLogger itself.`);
+  }
+}
+
+export function describeHtmlReply(res: Response, html: string): string {
+  const title = (html.match(/<title[^>]*>([^<]{0,120})/i)?.[1] ?? "").replace(/\s+/g, " ").trim();
+  const where = res.url || "";
+  const label = title ? ` ("${title}")` : "";
+  if (/cloudflare|just a moment|attention required|cf-ray|cf-chl|cf-error/i.test(title + html.slice(0, 4000))) {
+    return `Cloudflare answered instead of LubeLogger${label}${res.status >= 500 ? ` — HTTP ${res.status}` : ""}. If it's a challenge or Access page, add a rule that lets /api/* on the LubeLogger hostname through, or use LubeLogger's local address (e.g. http://192.168.1.10:8080) since the Upshift Garage server can reach it directly.`;
+  }
+  if (/login|signin|sign-in|authelia|authentik|oauth|sso/i.test(where + " " + title)) {
+    return `LubeLogger (or a proxy in front of it) sent a sign-in page${label} instead of data, so the credentials weren't accepted. Check the API key — in LubeLogger click your username → Manage API Keys — or switch to Username + Password. If Authelia/another proxy guards it, let /api/* through or use LubeLogger's local address.`;
+  }
+  return `The LubeLogger address returned a web page${label} (HTTP ${res.status}) instead of data. Check the URL is LubeLogger itself — just the host and port — and not another site or a proxy error page.`;
 }
 
 // Parse MM/DD/YYYY or YYYY-MM-DD or ISO dates from LubeLogger

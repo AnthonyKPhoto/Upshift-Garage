@@ -30,6 +30,19 @@ function vLabel(v: BVVehicle) { return v.name ? `${v.name} (${v.year} ${v.make} 
 function llLabel(v: LLVehicle) { return `${v.year} ${v.make} ${v.model}${v.licensePlate ? ` · ${v.licensePlate}` : ""}`; }
 
 // ─── Component ────────────────────────────────────────────────────────────────
+// Read one of our own API replies. If the Upshift Garage server (or Cloudflare / a proxy in front of it) answered
+// with a web page instead of JSON, say that — not "Unexpected token '<'".
+async function readReply(res: Response): Promise<{ error?: string; [k: string]: any }> {
+  const text = await res.text().catch(() => "");
+  try { return JSON.parse(text); } catch { /* not JSON */ }
+  const title = text.match(/<title[^>]*>([^<]{0,100})/i)?.[1]?.trim();
+  if (res.status === 401 || res.redirected && /\/login/.test(res.url)) return { error: "Your Upshift Garage session has ended — sign in again and retry." };
+  if ([502, 504, 520, 522, 524].includes(res.status)) {
+    return { error: `The Upshift Garage server took too long or couldn't be reached (HTTP ${res.status}${title ? `, "${title}"` : ""}). LubeLogger may be slow to answer — try again, or use LubeLogger's local address.` };
+  }
+  return { error: `The Upshift Garage server answered with a web page instead of a result (HTTP ${res.status}${title ? `, "${title}"` : ""}). Try again; if it keeps happening, check the server's log.` };
+}
+
 export function LubeLoggerSettings() {
   const [open, setOpen] = useState(false);
   const [cfg, setCfg] = useState<Config | null>(null);
@@ -99,7 +112,7 @@ export function LubeLoggerSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, authType, apiKey, username, password }),
       });
-      const data = await res.json();
+      const data = await readReply(res);
       if (res.ok && data.ok) {
         // Save config to DB (best-effort — vehicles load via live creds even if save fails)
         await handleSave(true);
@@ -181,15 +194,15 @@ export function LubeLoggerSettings() {
     setSyncError(null);
     try {
       const res = await fetch("/api/integrations/lubelogger/sync", { method: "POST" });
-      const data = await res.json();
+      const data = await readReply(res);
       if (res.ok) {
         setLastSyncResult({ imported: data.imported, skipped: data.skipped, errors: data.errors, errorDetails: data.errorDetails });
         setLastSync(data.syncedAt);
       } else {
         setSyncError(data.error || "Sync failed");
       }
-    } catch {
-      setSyncError("Sync failed — check your connection");
+    } catch (err) {
+      setSyncError(`Sync failed — ${err instanceof Error ? err.message : "check your connection"}`);
     } finally {
       setSyncing(false);
     }
